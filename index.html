@@ -448,12 +448,22 @@ button.danger { color: var(--danger); }
 .chk:hover:not(:disabled) { background: var(--ok); border-color: transparent; filter: brightness(var(--chip-hover)); }
 .chk.has:hover:not(:disabled) { background: var(--has); } .chk.bad:hover:not(:disabled) { background: var(--bad); }
 .statusbar .helplink { color: var(--accent); }
+/* light/dark switch in the status bar */
+.themebtn { border: none; background: none; box-shadow: none; padding: 3px 8px; font-size: 13px; color: var(--muted); border-radius: 999px; }
+.themebtn:hover:not(:disabled) { background: var(--float-hover); color: var(--ink); border-color: transparent; }
+.themebtn::before { content: ""; width: 14px; height: 14px; flex: none; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
+.themebtn[data-to="dark"] { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%203a6%206%200%200%200%209%209%209%209%200%201%201-9-9Z'%2F%3E%3C%2Fsvg%3E"); }
+.themebtn[data-to="light"] { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M12%202v2M12%2020v2M4.93%204.93l1.41%201.41M17.66%2017.66l1.41%201.41M2%2012h2M20%2012h2M6.34%2017.66l-1.41%201.41M19.07%204.93l-1.41%201.41'%2F%3E%3C%2Fsvg%3E"); }
 @media print {
   body { background: #fff !important; }
   .canvas { background: #fff; }
   #plan { border: none; border-radius: 0; box-shadow: none; background: #fff; }
 }
 </style>
+<script>
+/* Apply a light/dark choice saved by the status bar switch before the page draws. No choice = follow the computer. */
+try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'light' || t0 === 'dark') document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+</script>
 </head>
 <body>
 <template id="shell">
@@ -558,6 +568,7 @@ button.danger { color: var(--danger); }
     <button id="btn-checks" type="button" class="chk" title="Show the checks"></button>
     <span id="status" aria-live="polite"></span>
     <span id="sub"></span>
+    <button id="btn-theme" type="button" class="themebtn"></button>
     <a class="helplink" href="help.html" target="_blank" rel="noopener">How to use</a>
   </footer>
 </div>
@@ -2637,7 +2648,30 @@ button.danger { color: var(--danger); }
     document.documentElement.setAttribute('data-theme', 'light');
     window.print();
   });
-  window.addEventListener('afterprint', function () { document.documentElement.removeAttribute('data-theme'); });
+  /* Light/dark switch in the status bar. The choice is remembered in this browser; with no choice saved,
+     the page follows the computer's setting. Printing always uses light, then puts the choice back. */
+  var THEME_KEY = 'classroom-planner-theme';
+  var chosenTheme = null;
+  try { chosenTheme = localStorage.getItem(THEME_KEY); } catch (e) {}
+  if (chosenTheme !== 'light' && chosenTheme !== 'dark') chosenTheme = null;
+  var darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  function themeNow() { return chosenTheme || (darkMQ && darkMQ.matches ? 'dark' : 'light'); }
+  function applyTheme() {
+    if (chosenTheme) document.documentElement.setAttribute('data-theme', chosenTheme); else document.documentElement.removeAttribute('data-theme');
+    var to = themeNow() === 'dark' ? 'light' : 'dark', b = $('btn-theme');
+    b.setAttribute('data-to', to);
+    b.textContent = to === 'dark' ? 'Dark mode' : 'Light mode';
+    b.title = to === 'dark' ? 'Switch to dark colors' : 'Switch to light colors';
+  }
+  $('btn-theme').addEventListener('click', function () {
+    chosenTheme = themeNow() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, chosenTheme); } catch (e) {}
+    applyTheme();
+  });
+  if (darkMQ) { if (darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme); else if (darkMQ.addListener) darkMQ.addListener(applyTheme); }
+  applyTheme();
+  window.addEventListener('beforeprint', function () { document.documentElement.setAttribute('data-theme', 'light'); });
+  window.addEventListener('afterprint', applyTheme);
   $('btn-upload').addEventListener('click', function () { $('file-upload').click(); });
   $('file-upload').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];

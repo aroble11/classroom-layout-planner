@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>How to use the Classroom Layout Planner</title>
+<script>
+/* Use the light/dark choice made in the planner's status bar, if any. */
+try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'light' || t0 === 'dark') document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&display=swap">
 <style>
 :root { --bg: #FFFFFF; --ink: #0B1324; --muted: #5B6B82; --line: #E3E8EF; --accent: #2563EB; --font: "Inter"; color-scheme: light; }
-@media (prefers-color-scheme: dark) { :root { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; }
 body { margin: 0; padding: 24px 20px 64px; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--font), system-ui, "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 main { max-width: 620px; margin: 0 auto; }
 h1 { font-size: 28px; line-height: 1.2; margin: 16px 0 8px; }
