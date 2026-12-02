@@ -16,7 +16,7 @@
   --bg: #F4F6FA; --surface: #FFFFFF; --ink: #0B1324; --muted: #5B6B82; --line: #E3E8EF;
   --accent: #2563EB; --accent-ink: #FFFFFF; --accent-soft: #EAF1FF;
   --danger: #E11D48; --danger-soft: #FFF1F3;
-  --floor: #FFFFFF; --grid: #F0F3F8; --grid-5: #E1E7EF; --wall: #1E293B; --park: #F7F9FC;
+  --floor: #FFFFFF; --grid: #DDE3EC; --grid-5: #B9C4D3; --wall: #1E293B; --park: #F7F9FC;
   --board: #334155; --window: #38BDF8; --door: #F97316; --closet: #F59E0B; --dim: #C2410C;
   --tbl-f: #E6F8F5; --tbl-s: #0EA5A4; --tbl-t: #0F766E;
   --chr-f: #F1F4F8; --chr-s: #8A99AD;
@@ -54,7 +54,7 @@
   --bg: #07080B; --surface: #0F1116; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08);
   --accent: #67E8F9; --accent-ink: #04141A; --accent-soft: rgba(103,232,249,.12);
   --danger: #FB7185; --danger-soft: rgba(251,113,133,.10);
-  --floor: #0B0E13; --grid: rgba(148,197,255,.05); --grid-5: rgba(148,197,255,.11); --wall: #E6EAF0; --park: rgba(255,255,255,.025);
+  --floor: #0B0E13; --grid: rgba(148,197,255,.18); --grid-5: rgba(148,197,255,.34); --wall: #E6EAF0; --park: rgba(255,255,255,.025);
   --board: #CBD5E1; --window: #7DD3FC; --door: #FDBA74; --closet: #FCD34D; --dim: #FCD34D;
   --tbl-f: #0F3B37; --tbl-s: #2DD4BF; --tbl-t: #CCFBF1;
   --chr-f: #1C212A; --chr-s: #7E8899;
@@ -90,7 +90,7 @@
   --bg: #07080B; --surface: #0F1116; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08);
   --accent: #67E8F9; --accent-ink: #04141A; --accent-soft: rgba(103,232,249,.12);
   --danger: #FB7185; --danger-soft: rgba(251,113,133,.10);
-  --floor: #0B0E13; --grid: rgba(148,197,255,.05); --grid-5: rgba(148,197,255,.11); --wall: #E6EAF0; --park: rgba(255,255,255,.025);
+  --floor: #0B0E13; --grid: rgba(148,197,255,.18); --grid-5: rgba(148,197,255,.34); --wall: #E6EAF0; --park: rgba(255,255,255,.025);
   --board: #CBD5E1; --window: #7DD3FC; --door: #FDBA74; --closet: #FCD34D; --dim: #FCD34D;
   --tbl-f: #0F3B37; --tbl-s: #2DD4BF; --tbl-t: #CCFBF1;
   --chr-f: #1C212A; --chr-s: #7E8899;
@@ -231,12 +231,14 @@ body { padding: 0; }
 .brand { font-size: 17px; font-weight: 650; font-stretch: 80%; align-self: center; margin-right: 8px; white-space: nowrap; }
 .field { display: flex; flex-direction: column; min-width: 0; }
 .field.grow { flex: 1 1 260px; max-width: 470px; }
-.field select { min-width: 170px; }
+.field select { min-width: 150px; }
+.topbar { column-gap: 10px; }
+#room-pick { width: 160px; }
 .spacer { flex: 1; }
 button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 .statusbar .helplink { font-size: 13px; text-decoration: none; white-space: nowrap; }
 .statusbar .helplink:hover { text-decoration: underline; }
-#layout-name { width: 170px; }
+#layout-name { width: 150px; }
 .drop { position: relative; align-self: flex-end; }
 .dropmenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 170px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); }
 .drop.right .dropmenu { left: auto; right: 0; }
@@ -378,7 +380,7 @@ button.primary:hover:not(:disabled) { background: var(--primary); border-color: 
 button.danger { color: var(--danger); }
 /* header button groups */
 .topbar .btns { gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 11px; background: var(--pill); }
-.topbar .btns button { border-color: transparent; background: transparent; box-shadow: none; padding: 5px 9px; border-radius: 8px; gap: 5px; }
+.topbar .btns button { border-color: transparent; background: transparent; box-shadow: none; padding: 5px 8px; border-radius: 8px; gap: 5px; }
 .topbar .btns button:hover:not(:disabled), .topbar .droptoggle[aria-expanded="true"] { background: var(--pill-hover); border-color: transparent; box-shadow: var(--pill-hover-shadow); }
 /* icons */
 #btn-download { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'%2F%3E%3Cpath%20d%3D'm7%2010%205%205%205-5'%2F%3E%3Cpath%20d%3D'M12%2015V3'%2F%3E%3C%2Fsvg%3E"); } #btn-upload { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'%2F%3E%3Cpath%20d%3D'm17%208-5-5-5%205'%2F%3E%3Cpath%20d%3D'M12%203v12'%2F%3E%3C%2Fsvg%3E"); } #btn-print { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%209V2h12v7'%2F%3E%3Cpath%20d%3D'M6%2018H4a2%202%200%200%201-2-2v-5a2%202%200%200%201%202-2h16a2%202%200%200%201%202%202v5a2%202%200%200%201-2%202h-2'%2F%3E%3Crect%20x%3D'6'%20y%3D'14'%20width%3D'12'%20height%3D'8'%20rx%3D'1'%2F%3E%3C%2Fsvg%3E"); }
@@ -415,7 +417,8 @@ button.danger { color: var(--danger); }
 .canvas { background: var(--canvas); }
 #plan { background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 18px; box-shadow: var(--sheet-shadow); }
 .wall { stroke-width: 4.5; filter: var(--wall-fx); }
-.gridl { stroke-width: .5; }
+.gridl { stroke-width: .8; }
+.gridl5 { stroke-width: 1.1; }
 .feat { filter: var(--feat-fx); }
 .pf1t { stop-color: var(--tbl-g1); } .pf2t { stop-color: var(--tbl-g2); } .pf1c { stop-color: var(--chr-g1); } .pf2c { stop-color: var(--chr-g2); } .pf1o { stop-color: var(--oth-g1); } .pf2o { stop-color: var(--oth-g2); }
 .tbl .body { fill: url(#pf-t); filter: var(--tbl-fx); }
@@ -448,6 +451,20 @@ button.danger { color: var(--danger); }
 .chk:hover:not(:disabled) { background: var(--ok); border-color: transparent; filter: brightness(var(--chip-hover)); }
 .chk.has:hover:not(:disabled) { background: var(--has); } .chk.bad:hover:not(:disabled) { background: var(--bad); }
 .statusbar .helplink { color: var(--accent); }
+/* the Clear button: red text on a light red tint so it stands out from the other room tools */
+.topbar .btns #btn-clear { color: var(--danger); font-weight: 600; background: color-mix(in srgb, var(--danger) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent); }
+.topbar .btns #btn-clear:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
+.drawstep { fill: var(--accent); fill-opacity: .2; font-weight: 700; letter-spacing: -0.01em; pointer-events: none; user-select: none; }
+/* the Clear warning */
+.dlg { padding: 0; border: 1px solid var(--float-line); border-radius: 16px; width: calc(100% - 32px); max-width: 390px; box-sizing: border-box; background: var(--surface); color: var(--ink); box-shadow: var(--float-shadow); font-family: var(--font-ui); }
+.dlg::backdrop { background: rgba(11, 19, 36, .45); }
+.dlg-in { padding: 22px 22px 18px; }
+.dlg h2 { font-size: 17px; font-weight: 650; text-transform: none; letter-spacing: -0.01em; color: var(--ink); margin: 0 0 10px; }
+.dlg p { margin: 0 0 10px; font-size: 14px; }
+.dlg p.muted { color: var(--muted); font-size: 13px; }
+.dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.dlg .dangerfill, .dlg .dangerfill:hover:not(:disabled) { background: var(--danger); border-color: transparent; color: var(--surface); font-weight: 600; box-shadow: 0 3px 10px -3px var(--danger); }
+.dlg .dangerfill:hover:not(:disabled) { filter: brightness(1.07); }
 /* light/dark switch in the status bar */
 .themebtn { border: none; background: none; box-shadow: none; padding: 3px 8px; font-size: 13px; color: var(--muted); border-radius: 999px; }
 .themebtn:hover:not(:disabled) { background: var(--float-hover); color: var(--ink); border-color: transparent; }
@@ -505,6 +522,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
             <label for="opt-walls"><input type="checkbox" id="opt-walls" checked=""> Wall lengths</label>
           </div>
         </div>
+        <button id="btn-clear" type="button" title="Remove everything from this layout, then draw new walls.">Clear</button>
       </div>
     </div>
     <div class="spacer"></div>
@@ -519,7 +537,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     <input id="file-upload" type="file" accept="image/png,.png,application/json,.json" hidden>
   </header>
   <div class="toolbar" id="tb-draw" role="toolbar" aria-label="Outline drawing tools" hidden>
-    <div class="tgroup"><span class="lbl">Drawing the outline</span>
+    <div class="tgroup"><span class="lbl" id="tb-draw-lbl">Drawing the outline</span>
       <div class="btns">
         <button id="btn-draw-finish" type="button" class="primary">Finish</button>
         <button id="btn-draw-back" type="button">Remove last corner</button>
@@ -527,6 +545,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       </div>
     </div>
   </div>
+  <dialog id="dlg-clear" class="dlg" aria-labelledby="dlg-clear-title">
+    <div class="dlg-in">
+      <h2 id="dlg-clear-title">Clear this layout?</h2>
+      <p>This removes all the walls, doors, windows, boards and furniture from <b id="dlg-clear-name"></b>. Then you draw new walls.</p>
+      <p class="muted">Your furniture list stays. Changed your mind? Click <b>Undo</b> afterwards to bring it all back.</p>
+      <div class="dlg-btns"><button type="button" id="dlg-clear-cancel" autofocus>Cancel</button><button type="button" id="dlg-clear-ok" class="dangerfill">Clear everything</button></div>
+    </div>
+  </dialog>
   <p id="print-head"></p>
   <main class="work" id="work">
     <aside class="rail" id="tb-arrange" aria-label="Furniture">
@@ -848,6 +874,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       layouts: [], draft: emptyDraft()
     };
   }
+  /* What a first-time visitor sees (Dec 2026): a 30′ square with a 4′ × 4′ notch at the back right,
+     a door in the notch with its clear zone, and one student desk and the teacher desk, each with its
+     chair. defaultRoom (the owner's original room) is still used for old saved data and old files. */
+  function starterRoom() {
+    var r = defaultRoom();
+    r.outline = [[0, 0], [30, 0], [30, 26], [26, 26], [26, 30], [0, 30]];
+    r.features = [{ id: 'f1', kind: 'door', label: 'Door', x1: 26, y1: 26.5, x2: 26, y2: 29.5, under: true }];
+    r.zones = [{ id: 'z1', label: 'Keep clear', x1: 23, y1: 26.5, x2: 26, y2: 29.5, door: 'f1', auto: false, depth: 3, pre: 0, post: 0 }];
+    /* Chairs sit where adding the desk would put them: centered below the long side, facing it. */
+    r.draft = { name: r.name, t: 0, items: [
+      { t: 'desk', x: 13, y: 3, r: 0 }, { t: 'chair', x: 14.148, y: 5.75, r: 0 },
+      { t: 'single', x: 14, y: 14, r: 0 }, { t: 'chair', x: 14.188, y: 15.75, r: 0 }
+    ] };
+    return r;
+  }
   function hydrate(arr, map) {
     if (!Array.isArray(arr)) return null;
     var out = [];
@@ -976,10 +1017,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       });
     }
     if (!st.rooms.length) {
-      /* First visit, or data from the version before rooms existed: move it into the default room. */
-      var d = defaultRoom(), oldDraft = readLS(OLD_DRAFT_KEY), dmap = typeMap(d.types);
+      /* First visit: the starter room. Data from the version before rooms existed goes into the
+         original default room, which its furniture positions were made for. */
+      var oldDraft = readLS(OLD_DRAFT_KEY), oldSaved = readLS(OLD_SAVED_KEY);
+      var d = (oldDraft || oldSaved) ? defaultRoom() : starterRoom(), dmap = typeMap(d.types);
       attachZones(d);
-      d.layouts = cleanLayouts(readLS(OLD_SAVED_KEY), dmap);
+      d.layouts = cleanLayouts(oldSaved, dmap);
       if (oldDraft && Array.isArray(oldDraft.items)) {
         var h = hydrate(oldDraft.items, dmap);
         if (h) d.draft = { name: typeof oldDraft.name === 'string' ? oldDraft.name : '', items: clean(h), t: Number(oldDraft.t) || 0 };
@@ -1395,6 +1438,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       '<tspan x="' + cx + '" y="' + r2(cy + fs * 1.05) + '">' + esc(l2) + '</tspan></text>';
     s += '<polygon class="floor" points="' + pts(o) + '"/>';
     if (opts.grid) s += '<g id="g-grid" clip-path="url(#roomclip)">' + g + '</g>';
+    /* With no furniture anywhere (room or holding area), a large faint "Step 2" across the room.
+       fitPlan sizes it to match "Step 1". Not printed or downloaded. */
+    if (!items.length) {
+      var sb = bounds(o), sc = roomCenter();
+      var smax = r2(P(sb.maxX - sb.minX) * 0.9 / (26 * 0.6));
+      s += '<text class="drawstep editonly" x="' + r2(P(sc.x)) + '" y="' + r2(P(sc.y)) + '" text-anchor="middle" dominant-baseline="central" data-max="' + smax + '" style="font-size:' + smax + 'px">Step 2: Add your furniture</text>';
+    }
     if (opts.zones) {
       s += '<g id="g-zones">';
       allZones().forEach(function (z) {
@@ -1439,7 +1489,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       s += '<line class="' + (y % 5 ? 'gridl' : 'gridl5') + '" ' + lineAttrs(0, y, d.gw, y) + '/>';
       if (y % 5 === 0 && y) s += '<text class="ruler" x="-8" y="' + P(y) + '" text-anchor="end" dominant-baseline="central">' + y + '′</text>';
     }
-    s += '<polygon class="oldroom" points="' + pts(room.outline) + '"/>';
+    /* A large, faint heading across the grid. */
+    var dmax = r2(P(d.gw) * 0.9 / (23 * 0.6));
+    s += '<text class="drawstep" x="' + r2(P(d.gw) / 2) + '" y="' + r2(P(d.gh) / 2) + '" text-anchor="middle" dominant-baseline="central" data-max="' + dmax + '" style="font-size:' + dmax + 'px">Step 1: Draw your walls</text>';
+    if (!d.clear) s += '<polygon class="oldroom" points="' + pts(room.outline) + '"/>';
     if (d.pts.length) {
       var list = d.pts.slice(), first = d.pts[0], last = d.pts[d.pts.length - 1];
       s += '<path class="drawline" d="' + drawPath(list) + '"/>';
@@ -1603,7 +1656,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (document.activeElement !== nameInput) nameInput.value = room.name;
     pick.disabled = !!drawing;
     $('sub').textContent = room.name + ' · ' + fmtFine(B.maxX) + ' × ' + fmtFine(B.maxY) + ' · one square is 1′';
-    ['btn-draw', 'btn-flip', 'btn-save', 'btn-show', 'btn-download', 'btn-upload', 'btn-print'].forEach(function (id) { $(id).disabled = !!drawing; });
+    ['btn-draw', 'btn-flip', 'btn-save', 'btn-show', 'btn-clear', 'btn-download', 'btn-upload', 'btn-print'].forEach(function (id) { $(id).disabled = !!drawing; });
+    $('tb-draw-lbl').textContent = drawing && drawing.clear ? 'Clear: draw the new walls' : 'Drawing the outline';
     if (drawing) closeDrops();
     $('tb-arrange').hidden = !!drawing;
     $('tb-draw').hidden = !drawing;
@@ -1630,7 +1684,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (ht > availH) { ht = availH; w = ht * vb.w / vb.h; }
     }
     svg.style.width = Math.floor(w) + 'px'; svg.style.height = Math.floor(ht) + 'px';
+    /* "Step 1" / "Step 2" are the same size on screen (STEP_PX) whatever the zoom, but never wider than the room or grid (data-max). */
+    var step = svg.querySelector('.drawstep');
+    if (step) step.style.fontSize = r2(Math.min(STEP_PX * vb.w / Math.max(1, Math.floor(w)), Number(step.getAttribute('data-max')))) + 'px';
   }
+  var STEP_PX = 32;
   /* The small Rotate / Duplicate / Delete bar that sits just above the selected furniture. */
   function placeSelBar() {
     var bar = $('selbar'), b = null;
@@ -2127,7 +2185,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* drawing a new outline, corner by corner */
   function startDraw() {
     var B = RB();
-    drawing = { pts: [], cur: null, gw: Math.max(40, Math.ceil(B.maxX) + 10), gh: Math.max(30, Math.ceil(B.maxY) + 10) };
+    /* The grid is at least 50′ × 50′ (Dec 2026), and 10′ bigger than the room when the room is larger. */
+    drawing = { pts: [], cur: null, gw: Math.max(50, Math.ceil(B.maxX) + 10), gh: Math.max(50, Math.ceil(B.maxY) + 10) };
     ssel = null; selected = new Set(); sizeOpen = false; renderAll();
     setStatus('Click the first corner of the room.');
   }
@@ -2156,10 +2215,32 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (!drawing || drawing.pts.length < 3) return;
     var o = closedDrawing();
     if (!validOutline(o)) { setStatus('Those corners don\'t close into a room yet. Add more corners, remove the last one, or cancel.'); return; }
+    if (drawing.clear) { finishClear(o); return; }
     drawing = null;
     setOutline(o, 'New outline set. Click a wall to type its exact length.');
   }
-  function cancelDraw() { drawing = null; renderAll(); setStatus('Drawing canceled. The room was not changed.'); }
+  function cancelDraw() {
+    var wasClear = drawing && drawing.clear;
+    drawing = null; renderAll();
+    setStatus(wasClear ? 'Clear canceled. Nothing was removed.' : 'Drawing canceled. The room was not changed.');
+  }
+  /* Clear: after the warning, the person draws new walls on a blank grid. Nothing is removed until they
+     click Finish, and then everything goes in one step, so Cancel changes nothing and one Undo brings it all back.
+     The furniture list (the layout's types) is kept. */
+  function startClear() {
+    startDraw(); drawing.clear = true; renderAll();
+    setStatus('Click the first corner of the new walls. Cancel keeps everything as it was.');
+  }
+  function finishClear(o) {
+    drawing = null;
+    sCommit();
+    var oldMaxY = RB().maxY;
+    items = []; selected = new Set(); ssel = null; sizeOpen = false;
+    room.features = []; room.fixtures = []; room.zones = []; room.outline = o;
+    afterOutline(oldMaxY);
+    changed();
+    setStatus('Cleared. Add doors, windows and furniture from the left. Undo brings back what was there.');
+  }
 
   /* layouts */
   function uniqueName(base) {
@@ -2434,11 +2515,25 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-draw-finish').addEventListener('click', finishDraw);
   $('btn-draw-back').addEventListener('click', function () { if (drawing && drawing.pts.length) { drawing.pts.pop(); drawing.cur = null; renderAll(); } });
   $('btn-draw-cancel').addEventListener('click', cancelDraw);
+  /* Clear asks first, in its own popup (the browser's confirm box where popups aren't supported). */
+  var clearDlg = $('dlg-clear');
+  $('btn-clear').addEventListener('click', function () {
+    closeDrops();
+    if (typeof clearDlg.showModal !== 'function') {
+      if (window.confirm('Clear this layout? This removes all the walls, doors, windows, boards and furniture. Then you draw new walls.')) startClear();
+      return;
+    }
+    $('dlg-clear-name').textContent = room.name;
+    clearDlg.showModal();
+  });
+  $('dlg-clear-cancel').addEventListener('click', function () { clearDlg.close(); });
+  $('dlg-clear-ok').addEventListener('click', function () { clearDlg.close(); startClear(); });
+  clearDlg.addEventListener('click', function (e) { if (e.target === clearDlg) clearDlg.close(); });
   $('btn-flip-lr').addEventListener('click', function () { closeDrops(); flipRoom(true); });
   $('btn-flip-fb').addEventListener('click', function () { closeDrops(); flipRoom(false); });
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag)) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || clearDlg.open) return;
     var mod = e.ctrlKey || e.metaKey, k = e.key;
     if (drawing) { if (k === 'Escape') cancelDraw(); return; }
     if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
