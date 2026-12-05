@@ -465,6 +465,24 @@ button.danger { color: var(--danger); }
 .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .dlg .dangerfill, .dlg .dangerfill:hover:not(:disabled) { background: var(--danger); border-color: transparent; color: var(--surface); font-weight: 600; box-shadow: 0 3px 10px -3px var(--danger); }
 .dlg .dangerfill:hover:not(:disabled) { filter: brightness(1.07); }
+/* Smart suggestions: the header button wraps onto two short lines so the header stays one row at 1280px. */
+#btn-suggest { white-space: normal; text-align: center; line-height: 1.1; font-size: 12.5px; padding: 3px 9px; max-width: 94px; }
+/* To make room for it: the title on two lines, and a slightly narrower Layout menu and name box. */
+.brand { white-space: normal; line-height: 1.15; max-width: 158px; font-size: 14px; }
+#room-pick { width: 150px; }
+#layout-name { width: 130px; }
+/* Smart suggestions box */
+.dlg.dlg-wide { max-width: 460px; }
+.sg-list { display: flex; flex-direction: column; gap: 6px; max-height: 42vh; overflow: auto; margin: 4px 0 8px; padding: 2px 4px 2px 0; }
+.sg-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.sg-row .nm { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sg-row input { width: 72px; box-sizing: border-box; }
+.sg-front { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.sg-front span { font-size: 12.5px; color: var(--muted); }
+.sg-door { font-size: 13.5px; }
+.sg-door.bad, .sg-msg { color: var(--danger); }
+.sg-msg { font-size: 13.5px; }
+.sg-msg:empty { display: none; }
 /* light/dark switch in the status bar */
 .themebtn { border: none; background: none; box-shadow: none; padding: 3px 8px; font-size: 13px; color: var(--muted); border-radius: 999px; }
 .themebtn:hover:not(:disabled) { background: var(--float-hover); color: var(--ink); border-color: transparent; }
@@ -497,6 +515,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       <div class="saverow">
         <input id="layout-name" type="text" maxlength="60" autocomplete="off" placeholder="Name this layout">
         <button id="btn-save" class="primary" type="button" title="Your work also saves on its own as you go.">Save</button>
+        <button id="btn-suggest" type="button" title="Tell the planner your furniture, and it makes three new layouts for this room.">Smart suggestions</button>
       </div>
     </div>
     <div class="spacer"></div>
@@ -551,6 +570,18 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       <p>This removes all the walls, doors, windows, boards and furniture from <b id="dlg-clear-name"></b>. Then you draw new walls.</p>
       <p class="muted">Your furniture list stays. Changed your mind? Click <b>Undo</b> afterwards to bring it all back.</p>
       <div class="dlg-btns"><button type="button" id="dlg-clear-cancel" autofocus>Cancel</button><button type="button" id="dlg-clear-ok" class="dangerfill">Clear everything</button></div>
+    </div>
+  </dialog>
+  <dialog id="dlg-sug" class="dlg dlg-wide" aria-labelledby="dlg-sug-title">
+    <div class="dlg-in">
+      <h2 id="dlg-sug-title">Smart suggestions</h2>
+      <p>How many of each does this room have? Every suggestion uses exactly this furniture.</p>
+      <div id="sg-list" class="sg-list"></div>
+      <p class="muted" id="sg-chairs"></p>
+      <label class="sg-front" for="sg-front"><span>Front of the room (the wall students face)</span><select id="sg-front"></select></label>
+      <p id="sg-door" class="sg-door"></p>
+      <p id="sg-msg" class="sg-msg" role="alert"></p>
+      <div class="dlg-btns"><button type="button" id="sg-cancel">Cancel</button><button type="button" id="sg-go" class="primary">Make 3 layouts</button></div>
     </div>
   </dialog>
   <p id="print-head"></p>
@@ -1559,7 +1590,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       });
     });
     warns = Object.keys(found).map(function (k) { return found[k]; }).filter(function (w) { return w.g >= TOGETHER; }).sort(function (a, b) { return a.g - b.g; })
-      .map(function (w) { return { ids: w.ids, text: 'Tight walkway: ' + fmt(w.g) + ' between ' + w.text }; });
+      .map(function (w) { return { ids: w.ids, g: w.g, text: 'Tight walkway: ' + fmt(w.g) + ' between ' + w.text }; });
   }
   function seatCount() { return items.filter(function (it) { return TYPES[it.t].cls === 'chr' && !isSpare(box(it)); }).length; }
   function renderPlan() {
@@ -1656,7 +1687,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (document.activeElement !== nameInput) nameInput.value = room.name;
     pick.disabled = !!drawing;
     $('sub').textContent = room.name + ' · ' + fmtFine(B.maxX) + ' × ' + fmtFine(B.maxY) + ' · one square is 1′';
-    ['btn-draw', 'btn-flip', 'btn-save', 'btn-show', 'btn-clear', 'btn-download', 'btn-upload', 'btn-print'].forEach(function (id) { $(id).disabled = !!drawing; });
+    ['btn-draw', 'btn-flip', 'btn-save', 'btn-suggest', 'btn-show', 'btn-clear', 'btn-download', 'btn-upload', 'btn-print'].forEach(function (id) { $(id).disabled = !!drawing; });
     $('tb-draw-lbl').textContent = drawing && drawing.clear ? 'Clear: draw the new walls' : 'Drawing the outline';
     if (drawing) closeDrops();
     $('tb-arrange').hidden = !!drawing;
@@ -2281,6 +2312,589 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     });
   }
 
+  /* ---------- smart suggestions (Dec 2026) ----------
+     Makes up to three new layouts, each in its own style (rows, groups, U-shape, or around the
+     walls when one of those can't fit), from furniture counts the teacher confirms. A layout is
+     only offered if it uses ALL of that furniture and passes every check: the planner's own
+     (computeIssues: nothing overlapping, outside the room, in a clear zone or on a fixture; no
+     walkway warnings except 1½′–2′ gaps behind chairs, see SGB), at least 1½′ behind every chair
+     to pull it out, and a path from a door to the space behind every chair (sgReach).
+     Each attempt is built with 2′ behind chairs unless it is one of the narrow-aisle attempts (sgB). When an arrangement fails, the next one in
+     sgParams is tried (other spacing, desk spot, group size…), within a time limit per style.
+     The work happens in a turned copy of the room with the front wall at the top (sgFrame,
+     sgLocalRoom); sgWith swaps that copy in for room and items so the usual checks can be used.
+     Pieces are { t, x, y, r } like stored items; a "unit" is a set of pieces kept together, such
+     as a table and its chairs, with the walkway it needs on each side (pad: top, right, bottom, left). */
+  /* SGW: a walkway (2′, plus a little so rounding never makes it 1′ 11.9″). SGB: the space behind a
+     chair, which the owner chose to allow down to 1½′ (Dec 2026). The planner shows those gaps as
+     yellow "Tight walkway" warnings; sgCheck accepts them only where a chair is involved. */
+  var SGW = 2.05, SGB = 1.5;
+  /* The space behind chairs that the units of the current attempt are built with: a full walkway
+     first, SGB only when an attempt asks for narrow aisles (sgGen). */
+  var sgB = SGW;
+  var SG_STYLES = [{ key: 'rows', name: 'Rows' }, { key: 'groups', name: 'Groups' }, { key: 'u', name: 'U-shape' }, { key: 'walls', name: 'Around the walls' }];
+  var SG_SIDES = ['Top of the plan', 'Right side of the plan', 'Bottom of the plan', 'Left side of the plan'];
+  /* Which side of the plan a wall item is on: 0 top, 1 right, 2 bottom, 3 left. */
+  function sgSideOf(f) { var s = inwardSign(f); return fHoriz(f) ? (s > 0 ? 0 : 2) : (s > 0 ? 3 : 1); }
+  /* Turning the room so the chosen side is at the top, and back. */
+  function sgFrame(side) {
+    var B = RB(), W = B.maxX, H = B.maxY;
+    function fwd(x, y) { return side === 0 ? [x, y] : side === 2 ? [W - x, H - y] : side === 3 ? [H - y, x] : [y, W - x]; }
+    function back(x, y) { return side === 0 ? [x, y] : side === 2 ? [W - x, H - y] : side === 3 ? [y, H - x] : [W - y, x]; }
+    function rect(b, fn) { var a = fn(b.x1, b.y1), c = fn(b.x2, b.y2); return { x1: r2(Math.min(a[0], c[0])), y1: r2(Math.min(a[1], c[1])), x2: r2(Math.max(a[0], c[0])), y2: r2(Math.max(a[1], c[1])) }; }
+    return { side: side, fwd: fwd, back: back, rect: rect };
+  }
+  function sgLocalRoom(fr) {
+    var lr = JSON.parse(JSON.stringify(roomGeom(room)));
+    lr.outline = room.outline.map(function (p) { var q = fr.fwd(p[0], p[1]); return [r2(q[0]), r2(q[1])]; });
+    lr.features = room.features.map(function (f) { var b = fr.rect(f, fr.fwd); return { id: f.id, kind: f.kind, label: f.label, under: f.under, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 }; });
+    lr.zones = room.zones.map(function (z) { var b = fr.rect(z, fr.fwd); return { id: z.id, label: z.label, door: z.door, x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2 }; });
+    lr.fixtures = room.fixtures.map(function (f) { var b = fr.rect(fixBox(f), fr.fwd); return { id: f.id, name: f.name, x: b.x1, y: b.y1, w: r2(b.x2 - b.x1), h: r2(b.y2 - b.y1) }; });
+    lr.layouts = []; lr.draft = emptyDraft();
+    return lr;
+  }
+  function sgWith(r, list, fn) {
+    var r0 = room, i0 = items, s0 = [issues, issueIds, warns];
+    room = r; items = list || [];
+    try { return fn(); } finally { room = r0; items = i0; issues = s0[0]; issueIds = s0[1]; warns = s0[2]; }
+  }
+  function sgBox(p) { var T = TYPES[p.t], w = p.r % 2 ? T.h : T.w, h = p.r % 2 ? T.w : T.h; return { x1: p.x, y1: p.y, x2: r2(p.x + w), y2: r2(p.y + h) }; }
+  function sgHitAny(b, list) { for (var i = 0; i < list.length; i++) if (overlap(b, list[i]) > 1e-4) return true; return false; }
+  /* Side by side with something, a gap must be none (touching) or a full walkway. */
+  function sgGapOK(b, list) {
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i], ox = Math.min(b.x2, o.x2) - Math.max(b.x1, o.x1), oy = Math.min(b.y2, o.y2) - Math.max(b.y1, o.y1), g;
+      if (ox > 0.1) g = -oy; else if (oy > 0.1) g = -ox; else continue;
+      if (g > 0.02 && g < SGB) return false;
+    }
+    return true;
+  }
+  function sgWallOK(b) {
+    var ed = edges(room.outline);
+    for (var i = 0; i < ed.length; i++) {
+      var e = ed[i], g = null;
+      if (e.horiz) { if (e.lo < b.x2 - 0.1 && e.hi > b.x1 + 0.1) g = e.c >= b.y2 - E ? e.c - b.y2 : e.c <= b.y1 + E ? b.y1 - e.c : null; }
+      else if (e.lo < b.y2 - 0.1 && e.hi > b.y1 + 0.1) g = e.c >= b.x2 - E ? e.c - b.x2 : e.c <= b.x1 + E ? b.x1 - e.c : null;
+      if (g !== null && g > 0.02 && g < SGB) return false;
+    }
+    return true;
+  }
+  /* The 3′ in front of these kinds of wall items. */
+  function sgStrips(kinds) {
+    var out = [];
+    room.features.forEach(function (f) {
+      if (kinds.indexOf(f.kind) < 0) return;
+      var sg = inwardSign(f), c = fHoriz(f) ? f.y1 : f.x1, d = 3;
+      out.push(fHoriz(f) ? { x1: f.x1, x2: f.x2, y1: Math.min(c, c + sg * d), y2: Math.max(c, c + sg * d) } : { y1: f.y1, y2: f.y2, x1: Math.min(c, c + sg * d), x2: Math.max(c, c + sg * d) });
+    });
+    return out;
+  }
+  function sgPads(b, pad) {
+    var out = [];
+    if (pad[0]) out.push({ x1: b.x1, x2: b.x2, y1: r2(b.y1 - pad[0]), y2: b.y1 });
+    if (pad[1]) out.push({ x1: b.x2, x2: r2(b.x2 + pad[1]), y1: b.y1, y2: b.y2 });
+    if (pad[2]) out.push({ x1: b.x1, x2: b.x2, y1: b.y2, y2: r2(b.y2 + pad[2]) });
+    if (pad[3]) out.push({ x1: r2(b.x1 - pad[3]), x2: b.x1, y1: b.y1, y2: b.y2 });
+    return out;
+  }
+  /* S is the layout being built: pieces, the boxes of placed units (bodies) and their walkways (keeps). */
+  function sgCanPlace(S, body, pads, strips) {
+    if (!inRoom(body, false)) return false;
+    if (sgHitAny(body, S.zones) || sgHitAny(body, S.fixes) || sgHitAny(body, S.bodies) || sgHitAny(body, S.keeps) || sgHitAny(body, strips)) return false;
+    if (!sgGapOK(body, S.bodies) || !sgGapOK(body, S.fixes) || !sgWallOK(body)) return false;
+    for (var i = 0; i < pads.length; i++) if (!inRoom(pads[i], false) || sgHitAny(pads[i], S.bodies) || sgHitAny(pads[i], S.fixes)) return false;
+    return true;
+  }
+  /* The planner's wall rule for single pieces: looking straight out from each side of a piece, if
+     the first thing is a wall, it must be touching or a walkway away (SGB behind a chair). Other
+     pieces in the list block the view. */
+  function sgPiecesWallOK(pcs) {
+    var ed = edges(room.outline), boxes = pcs.map(sgBox);
+    for (var k = 0; k < boxes.length; k++) {
+      var b = boxes[k];
+      for (var d = 0; d < 4; d++) {
+        var horiz = d < 2, sign = d % 2 ? -1 : 1, from = horiz ? (sign > 0 ? b.x2 : b.x1) : (sign > 0 ? b.y2 : b.y1), best = Infinity, wall = false, i;
+        var lo = horiz ? b.y1 : b.x1, hi = horiz ? b.y2 : b.x2;
+        for (i = 0; i < ed.length; i++) {
+          var e = ed[i];
+          if (e.horiz === horiz || e.lo >= hi - E || e.hi <= lo + E) continue;
+          var g = sign * (e.c - from);
+          if (g >= -E && g < best) { best = g; wall = true; }
+        }
+        for (i = 0; i < boxes.length; i++) {
+          if (i === k) continue;
+          var o = boxes[i], olo = horiz ? o.y1 : o.x1, ohi = horiz ? o.y2 : o.x2;
+          if (olo >= hi - E || ohi <= lo + E) continue;
+          var g2 = sign > 0 ? (horiz ? o.x1 : o.y1) - from : from - (horiz ? o.x2 : o.y2);
+          if (g2 >= -E && g2 < best) { best = g2; wall = false; }
+        }
+        if (wall && best > 0.02 && best < (TYPES[pcs[k].t].cls === 'chr' ? SGB : WALKWAY)) return false;
+      }
+    }
+    return true;
+  }
+  function sgBodyAt(U, x, y) { return { x1: r2(x), y1: r2(y), x2: r2(x + U.w), y2: r2(y + U.h) }; }
+  function sgFits(S, U, x, y, strips) {
+    var b = sgBodyAt(U, x, y);
+    return sgCanPlace(S, b, sgPads(b, U.pad), strips) && sgPiecesWallOK(U.pcs.map(function (p) { return { t: p.t, x: r2(p.x + x), y: r2(p.y + y), r: p.r }; }));
+  }
+  function sgPut(S, U, x, y) {
+    var b = sgBodyAt(U, x, y);
+    U.pcs.forEach(function (p) { S.pcs.push({ t: p.t, x: r2(p.x + x), y: r2(p.y + y), r: p.r }); });
+    S.bodies.push(b); sgPads(b, U.pad).forEach(function (p) { S.keeps.push(p); });
+  }
+  function sgUnit(pcs, pad) {
+    var x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
+    pcs.forEach(function (p) { var b = sgBox(p); x1 = Math.min(x1, b.x1); y1 = Math.min(y1, b.y1); x2 = Math.max(x2, b.x2); y2 = Math.max(y2, b.y2); });
+    return { pcs: pcs.map(function (p) { return { t: p.t, x: r2(p.x - x1), y: r2(p.y - y1), r: p.r }; }), w: r2(x2 - x1), h: r2(y2 - y1), pad: pad.slice() };
+  }
+  /* Turns a unit a quarter turn clockwise, k times. */
+  function sgRotU(U, k) {
+    var pcs = U.pcs, w = U.w, h = U.h, pad = U.pad.slice(), i;
+    for (i = 0; i < k; i++) {
+      var hh = h;
+      pcs = pcs.map(function (p) { var b = sgBox(p); return { t: p.t, x: r2(hh - b.y2), y: b.x1, r: (p.r + 1) % 4 }; });
+      var t = w; w = h; h = t;
+      pad = [pad[3], pad[0], pad[1], pad[2]];
+    }
+    return { pcs: pcs, w: w, h: h, pad: pad, key: U.key, join: U.join };
+  }
+  /* A table with its long side across (horiz) or up and down. */
+  function sgTbl(t, x, y, horiz) { var T = TYPES[t], r = ((T.w >= T.h) === horiz) ? 0 : 1; return { t: t, x: r2(x), y: r2(y), r: r }; }
+  function sgNch(t, ch) { return ch ? (TYPES[t].chairs || 0) : 0; }
+  /* n chairs spread along one side of box b (0 top, 1 right, 2 bottom, 3 left), facing it. */
+  function sgChairs(b, n, side, ch) {
+    var out = [], i;
+    if (!ch || !n) return out;
+    var C = TYPES[ch], g = 0.25, r = (side + 2) % 4, cw = r % 2 ? C.h : C.w, chh = r % 2 ? C.w : C.h;
+    var horiz = side % 2 === 0, slot = (horiz ? b.x2 - b.x1 : b.y2 - b.y1) / n;
+    for (i = 0; i < n; i++) {
+      var mid = (horiz ? b.x1 : b.y1) + slot * (i + 0.5);
+      if (side === 0) out.push({ t: ch, x: r2(mid - cw / 2), y: r2(b.y1 - g - chh), r: r });
+      else if (side === 2) out.push({ t: ch, x: r2(mid - cw / 2), y: r2(b.y2 + g), r: r });
+      else if (side === 1) out.push({ t: ch, x: r2(b.x2 + g), y: r2(mid - chh / 2), r: r });
+      else out.push({ t: ch, x: r2(b.x1 - g - cw), y: r2(mid - chh / 2), r: r });
+    }
+    return out;
+  }
+  /* A table with its chairs below it, so the students face the front. */
+  function sgFacingUnit(t, ch) {
+    if (TYPES[t].shape !== 'rect') return sgRoundUnit(t, ch);
+    var tb = sgTbl(t, 0, 0, true), U = sgUnit([tb].concat(sgChairs(sgBox(tb), sgNch(t, ch), 2, ch)), [sgB, 0, sgB, 0]);
+    U.key = t; U.join = true;
+    return U;
+  }
+  /* A round or kidney table with its chairs where adding one puts them. */
+  function sgRoundUnit(t, ch) {
+    var T = TYPES[t], n = sgNch(t, ch), pcs = [{ t: t, x: 0, y: 0, r: 0 }];
+    if (n) {
+      var C = TYPES[ch];
+      chairSpots(T, n, C).forEach(function (sp) { var cw = sp.r % 2 ? C.h : C.w, chh = sp.r % 2 ? C.w : C.h; pcs.push({ t: ch, x: r2(sp.x - cw / 2), y: r2(sp.y - chh / 2), r: sp.r }); });
+    }
+    var U = sgUnit(pcs, n ? [sgB, sgB, sgB, sgB] : [SGW, SGW, SGW, SGW]); U.key = t; U.join = false;
+    return U;
+  }
+  /* A group of m tables in two facing rows, chairs on the outside. */
+  function sgPodUnit(t, m, ch) {
+    var T = TYPES[t], L = Math.max(T.w, T.h), D = Math.min(T.w, T.h), n = sgNch(t, ch), cols = Math.ceil(m / 2), pcs = [], c, cd = n ? TYPES[ch].h + 0.25 : 0;
+    for (c = 0; c < cols; c++) { var a = sgTbl(t, c * L, cd, true); pcs.push(a); pcs = pcs.concat(sgChairs(sgBox(a), n, 0, ch)); }
+    for (c = 0; c < m - cols; c++) { var b = sgTbl(t, c * L, cd + D, true); pcs.push(b); pcs = pcs.concat(sgChairs(sgBox(b), n, 2, ch)); }
+    var U = sgUnit(pcs, n ? [sgB, SGW, sgB, SGW] : [SGW, SGW, SGW, SGW]); U.key = t + ':' + m; U.join = false;
+    return U;
+  }
+  /* A piece that goes against a wall (its top side), with any chairs on the room side. */
+  function sgWallUnit(t, ch) {
+    var p = sgTbl(t, 0, 0, true);
+    if (TYPES[t].shape !== 'rect') p.r = 0;
+    return sgUnit([p].concat(sgChairs(sgBox(p), sgNch(t, ch), 2, ch)), [0, 0, sgNch(t, ch) ? sgB : SGW, 0]);
+  }
+  /* The teacher desk: at the front (left, right or center), its chair between it and the front
+     wall, off the whiteboard if it can be except in the center; at the back center facing the
+     front; or ('side') against a side wall or the back wall, the chair toward the wall, as near
+     the front as it fits. */
+  function sgTeacher(S, t, ch, where) {
+    var n = sgNch(t, ch), d = sgTbl(t, 0, 0, true), B = RB(), xs = [], ys = [], x, y, pass, i, j, back = where === 'back', U;
+    if (where === 'side') {
+      d.y = n ? TYPES[ch].h + 0.25 : 0;
+      U = sgUnit([d].concat(sgChairs(sgBox(d), n, 0, ch)), [n ? sgB : 0, 0, SGW, 0]);
+      for (pass = 0; pass < 2; pass++) if (sgWall(S, U, [3, 1, 2], pass ? S.strips : S.strips.concat(S.boardStrips), U.pad[0])) return true;
+      return false;
+    }
+    if (back) {
+      /* At the back of the room, facing the front: the chair between the desk and the back wall. */
+      U = sgUnit([d].concat(sgChairs(sgBox(d), n, 2, ch)), [SGW, 0, n ? sgB : 0, 0]);
+    } else {
+      d.y = n ? TYPES[ch].h + 0.25 : 0;
+      U = sgUnit([d].concat(sgChairs(sgBox(d), n, 0, ch)), [n ? sgB : 0, 0, SGW, 0]);
+    }
+    for (x = 0; x + U.w <= B.maxX + E; x += 0.25) xs.push(r2(x));
+    if (where === 'right') xs.reverse();
+    else if (where === 'center' || back) { var mid = (B.maxX - U.w) / 2; xs.sort(function (a, b) { return Math.abs(a - mid) - Math.abs(b - mid); }); }
+    if (back) for (y = Math.floor((B.maxY - U.h - U.pad[2]) * 4) / 4; y >= B.maxY / 2; y -= 0.25) ys.push(r2(y));
+    else for (y = n ? sgB : 0; y <= 8; y += 0.25) ys.push(r2(y));
+    for (pass = where === 'center' ? 1 : 0; pass < 2; pass++) {
+      var strips = pass ? S.strips : S.strips.concat(S.boardStrips);
+      for (j = 0; j < ys.length; j++) for (i = 0; i < xs.length; i++) {
+        if (sgFits(S, U, xs[i], ys[j], strips)) { sgPut(S, U, xs[i], ys[j]); if (!back) S.deskBottom = Math.max(S.deskBottom, r2(ys[j] + U.h)); return true; }
+      }
+    }
+    return false;
+  }
+  /* Puts a unit against a wall, its top side to the wall. order lists the sides to try, in turn:
+     0 front walls, 1 right, 2 back, 3 left (seen with the front at the top). */
+  function sgWall(S, U, order, strips, off) {
+    var list = [];
+    off = off || 0;
+    edges(room.outline).forEach(function (e) {
+      var mid = (e.lo + e.hi) / 2, inward = e.horiz ? (pointIn(mid, e.c + 0.1, room.outline) ? 1 : -1) : (pointIn(e.c + 0.1, mid, room.outline) ? 1 : -1);
+      var side = e.horiz ? (inward > 0 ? 0 : 2) : (inward > 0 ? 3 : 1);
+      if (order.indexOf(side) >= 0) list.push({ e: e, side: side, rank: order.indexOf(side) });
+    });
+    list.sort(function (a, b) { return a.rank - b.rank || (b.e.hi - b.e.lo) - (a.e.hi - a.e.lo); });
+    for (var k = 0; k < list.length; k++) {
+      var w = list[k], e = w.e, R = sgRotU(U, w.side), along = e.horiz ? R.w : R.h;
+      for (var s = e.lo; s + along <= e.hi + E; s = r2(s + 0.25)) {
+        var x = e.horiz ? s : (w.side === 3 ? r2(e.c + off) : r2(e.c - R.w - off)), y = e.horiz ? (w.side === 0 ? r2(e.c + off) : r2(e.c - R.h - off)) : s;
+        if (sgFits(S, R, x, y, strips)) { sgPut(S, R, x, y); return true; }
+      }
+    }
+    return false;
+  }
+  /* Rows of units across the room, front to back. Each row is cut where the room, a clear zone
+     or other furniture is in the way. Units with join set sit side by side in sets of o.join,
+     with a walkway between sets. */
+  function sgColOK(S, col, U, o) {
+    if (!inRoom({ x1: col.x1 - o.wall, x2: col.x2 + o.wall, y1: col.y1 - U.pad[0], y2: col.y2 + U.pad[2] }, false)) return false;
+    if (sgHitAny(col, S.zones) || sgHitAny(col, S.strips) || sgHitAny(col, S.keeps)) return false;
+    /* A walkway away from other furniture at the sides; in front and behind, the unit's own pads
+       (as little as SGB where that is the space behind chairs). */
+    var near = { x1: col.x1 - SGW + 0.01, x2: col.x2 + SGW - 0.01, y1: col.y1 - Math.max(U.pad[0], 0.02) + 0.01, y2: col.y2 + Math.max(U.pad[2], 0.02) - 0.01 };
+    return !sgHitAny(near, S.bodies) && !sgHitAny(near, S.fixes);
+  }
+  function sgRow(S, units, y, o) {
+    var U = units[0], k = U.join ? o.join : 1, B = RB(), st = 0.25, nx = Math.ceil(B.maxX / st - 1e-6), ok = [], c, runs = [], s = -1;
+    /* Between sets: a full walkway past table ends, or the chairs' own space where chairs face each other. */
+    var gx = Math.max(o.aisle, U.join ? SGW : Math.max(U.pad[1], U.pad[3]));
+    for (c = 0; c < nx; c++) ok.push(sgColOK(S, { x1: c * st, x2: (c + 1) * st, y1: y, y2: r2(y + U.h) }, U, o));
+    for (c = 0; c <= nx; c++) {
+      if (c < nx && ok[c]) { if (s < 0) s = c; }
+      else if (s >= 0) { runs.push([s * st, c * st]); s = -1; }
+    }
+    var placed = 0;
+    for (var ri = 0; ri < runs.length && placed < units.length; ri++) {
+      var L = runs[ri][1] - runs[ri][0], xs = [], cur = 0, inSet = 0, j;
+      for (j = placed; j < units.length; j++) {
+        var pos;
+        if (!xs.length) pos = 0;
+        else if (inSet < k) pos = cur;
+        else { pos = cur + gx; inSet = 0; }
+        if (pos + U.w > L + E) break;
+        xs.push(pos); cur = pos + U.w; inSet++;
+      }
+      if (!xs.length) continue;
+      var x0 = runs[ri][0] + Math.floor((L - cur) / 2 / st) * st, spread = 0, sets = 0;
+      if (!o.wall) {
+        /* Allowed to touch the side walls: spread the sets out to both ends, so nothing is left
+           a narrow gap from a wall. A single set goes in the middle only if that leaves walkways. */
+        for (j = 1; j < xs.length; j++) if (xs[j] > xs[j - 1] + U.w + E) sets++;
+        if (sets) { spread = (L - cur) / sets; x0 = runs[ri][0]; }
+        else if (x0 - runs[ri][0] < SGW) x0 = runs[ri][0];
+      }
+      for (j = 0, sets = 0; j < xs.length; j++) {
+        if (j && xs[j] > xs[j - 1] + U.w + E) sets++;
+        var px = r2(x0 + xs[j] + spread * sets);
+        if (!sgFits(S, U, px, y, S.strips)) return -1;
+        sgPut(S, units[placed], px, y); placed++;
+      }
+    }
+    return placed;
+  }
+  function sgBand(S, list, o) {
+    var B = RB(), i = 0, y = o.front;
+    while (i < list.length) {
+      var U = list[i], same = 1;
+      while (i + same < list.length && list[i + same].key === U.key) same++;
+      if (y + U.h + U.pad[2] > B.maxY + E) return false;
+      var n = sgRow(S, list.slice(i, i + same), y, o);
+      if (n < 0) return false;
+      if (!n) { y = r2(y + 0.5); continue; }
+      i += n; y = r2(y + U.h + Math.max(o.aisle, U.pad[2], U.pad[0]));
+    }
+    return true;
+  }
+  /* A U of rectangular tables open toward the front: one row across the back of the U, an arm up
+     each side, chairs on the outside so everyone faces in. Picks how many go across the back so the
+     U's shape suits the space (pick = 0 the best fit, 1 the next…). Returns null if it won't fit. */
+  function sgBuildU(seq, ch, reg, pick) {
+    function L(t) { return Math.max(TYPES[t].w, TYPES[t].h); }
+    function D(t) { return Math.min(TYPES[t].w, TYPES[t].h); }
+    function cdOf(t) { return sgNch(t, ch) ? TYPES[ch].h + 0.25 : 0; }
+    function sum(a, f) { return a.reduce(function (s, t) { return s + f(t); }, 0); }
+    function max(a, f) { return a.reduce(function (s, t) { return Math.max(s, f(t)); }, 0); }
+    var n = seq.length, RW = reg.x2 - reg.x1, RH = reg.y2 - reg.y1, cands = [], nb;
+    if (n < 3 || RW <= 0 || RH <= 0) return null;
+    for (nb = 1; nb <= n - 2; nb++) {
+      var bot = seq.slice(0, nb), left = [], right = [];
+      seq.slice(nb).forEach(function (t, i) { (i % 2 ? right : left).push(t); });
+      var arms = left.concat(right), Lb = sum(bot, L), ad = max(arms, D), bd = max(bot, D), cdA = max(arms, cdOf), cdB = max(bot, cdOf);
+      var La = Math.max(sum(left, L), sum(right, L)), Wt = Lb + 2 * cdA, Ht = La + bd + cdB;
+      if (Lb - 2 * ad < 4 || Wt > RW + E || Ht > RH + E) continue;
+      cands.push({ bot: bot, left: left, right: right, Lb: Lb, ad: ad, cdA: cdA, La: La, Wt: Wt, Ht: Ht, score: Math.abs(Wt / RW - Ht / RH) });
+    }
+    if (!cands.length) return null;
+    cands.sort(function (a, b) { return a.score - b.score; });
+    var c = cands[Math.min(pick, cands.length - 1)], pcs = [];
+    var x0 = r2(reg.x1 + Math.floor((RW - c.Wt) / 2 / 0.25) * 0.25), tx1 = r2(x0 + c.cdA), tx2 = r2(tx1 + c.Lb), yb = r2(reg.y1 + c.La), x = tx1, y;
+    c.bot.forEach(function (t) { var p = sgTbl(t, x, yb, true); pcs.push(p); pcs = pcs.concat(sgChairs(sgBox(p), sgNch(t, ch), 2, ch)); x = r2(x + L(t)); });
+    y = yb; c.left.forEach(function (t) { y = r2(y - L(t)); var p = sgTbl(t, tx1, y, false); pcs.push(p); pcs = pcs.concat(sgChairs(sgBox(p), sgNch(t, ch), 3, ch)); });
+    y = yb; c.right.forEach(function (t) { y = r2(y - L(t)); var p = sgTbl(t, r2(tx2 - D(t)), y, false); pcs.push(p); pcs = pcs.concat(sgChairs(sgBox(p), sgNch(t, ch), 1, ch)); });
+    return { pcs: pcs, box: { x1: x0, y1: reg.y1, x2: r2(x0 + c.Wt), y2: r2(reg.y1 + c.Ht) }, inner: { x1: r2(tx1 + c.ad + sgB), x2: r2(tx2 - c.ad - sgB), y1: reg.y1, y2: r2(yb - sgB) } };
+  }
+  /* One U with every rectangular table, or failing that a smaller U inside a larger one. */
+  function sgU(S, ctx, p) {
+    var B = RB(), seq = ctx.tables.filter(function (t) { return TYPES[t].shape === 'rect'; }), rest = ctx.tables.filter(function (t) { return TYPES[t].shape !== 'rect'; });
+    var reg = { x1: sgB, x2: r2(B.maxX - sgB), y1: Math.max(p.front, S.deskBottom ? r2(S.deskBottom + SGW) : 0), y2: r2(B.maxY - sgB) };
+    if (p.reg) {
+      /* The largest open rectangle instead of the room's outer box, for rooms with a corner cut out. */
+      var fr = sgFreeRect(S);
+      if (!fr) return false;
+      reg = { x1: r2(fr.x1 + sgB), x2: r2(fr.x2 - sgB), y1: Math.max(fr.y1, p.front), y2: r2(fr.y2 - sgB) };
+    }
+    var res = sgBuildU(seq, ctx.ch, reg, p.pick), n1;
+    for (n1 = seq.length - 3; !res && n1 >= 3; n1--) {
+      var o = sgBuildU(seq.slice(0, n1), ctx.ch, reg, 0), inner = o && sgBuildU(seq.slice(n1), ctx.ch, o.inner, p.pick);
+      if (inner) res = { pcs: o.pcs.concat(inner.pcs), box: o.box };
+    }
+    if (!res) return false;
+    var pads = sgPads(res.box, [0, sgB, sgB, sgB]);
+    if (!sgCanPlace(S, res.box, pads, S.strips) || !sgPiecesWallOK(res.pcs)) return false;
+    res.pcs.forEach(function (q) { S.pcs.push(q); }); S.bodies.push(res.box); pads.forEach(function (q) { S.keeps.push(q); });
+    return !rest.length || sgBand(S, rest.map(function (t) { return sgRoundUnit(t, ctx.ch); }), { front: p.front, aisle: Math.max(sgB, p.aisle), join: 1, wall: SGW });
+  }
+  /* The largest rectangle of open floor (½′ squares): in the room, not in a clear zone, and a
+     walkway away from anything already placed. */
+  function sgFreeRect(S) {
+    var B = RB(), cs = 0.5, nx = Math.floor(B.maxX / cs), ny = Math.floor(B.maxY / cs), h = [], best = null, bestA = 0, i, j;
+    var near = S.bodies.concat(S.fixes).map(function (b) { return { x1: b.x1 - SGW + 0.01, x2: b.x2 + SGW - 0.01, y1: b.y1 - SGW + 0.01, y2: b.y2 + SGW - 0.01 }; });
+    for (i = 0; i <= nx; i++) h.push(0);
+    for (j = 0; j < ny; j++) {
+      for (i = 0; i < nx; i++) {
+        var c = { x1: i * cs, x2: (i + 1) * cs, y1: j * cs, y2: (j + 1) * cs };
+        var free = pointIn(c.x1 + cs / 2, c.y1 + cs / 2, room.outline) && !sgHitAny(c, S.zones) && !sgHitAny(c, S.strips) && !sgHitAny(c, S.keeps) && !sgHitAny(c, near);
+        h[i] = free ? h[i] + 1 : 0;
+      }
+      /* Largest rectangle under this row's histogram. */
+      var st = [];
+      for (i = 0; i <= nx; i++) {
+        while (st.length && h[st[st.length - 1]] >= h[i]) {
+          var top = st.pop(), ht = h[top], left = st.length ? st[st.length - 1] + 1 : 0, a = ht * (i - left);
+          if (ht && a > bestA) { bestA = a; best = { x1: left * cs, x2: i * cs, y1: (j + 1 - ht) * cs, y2: (j + 1) * cs }; }
+        }
+        st.push(i);
+      }
+    }
+    return best;
+  }
+  /* Tables against the walls, students facing the wall; round tables in the middle. */
+  function sgPerimeter(S, ctx, p) {
+    var strips = S.strips.concat(S.boardStrips), rest = [], cache = {};
+    for (var i = 0; i < ctx.tables.length; i++) {
+      var t = ctx.tables[i];
+      if (TYPES[t].shape !== 'rect') { rest.push(sgRoundUnit(t, ctx.ch)); continue; }
+      if (!cache[t]) cache[t] = sgWallUnit(t, ctx.ch);
+      if (!sgWall(S, cache[t], [3, 1, 2, 0], strips)) return false;
+    }
+    return !rest.length || sgBand(S, rest, { front: p.front, aisle: Math.max(sgB, p.aisle), join: 1, wall: SGW });
+  }
+  /* Shelves, storage, carts and the like: against the back and side walls, off boards and doors. */
+  function sgWallPieces(S, ctx) {
+    var strips = S.strips.concat(S.boardStrips), cache = {};
+    for (var i = 0; i < ctx.wall.length; i++) {
+      var t = ctx.wall[i];
+      if (!cache[t]) cache[t] = sgWallUnit(t, ctx.ch);
+      if (!sgWall(S, cache[t], [2, 1, 3, 0], strips)) return false;
+    }
+    return true;
+  }
+  function sgState() {
+    return { pcs: [], bodies: [], keeps: [], deskBottom: 0, zones: allZones(), fixes: room.fixtures.map(fixBox), strips: sgStrips(['door', 'closet']), boardStrips: sgStrips(['whiteboard', 'screen']) };
+  }
+  function sgCopy(S) {
+    return { pcs: S.pcs.slice(), bodies: S.bodies.slice(), keeps: S.keeps.slice(), deskBottom: S.deskBottom, zones: S.zones, fixes: S.fixes, strips: S.strips, boardStrips: S.boardStrips };
+  }
+  /* One attempt at a style with one set of choices. Returns the pieces, or null. */
+  function sgGen(style, ctx, p) {
+    sgB = p.aisle < WALKWAY ? SGB : SGW;
+    var dk = p.desk + ':' + sgB, base = ctx.desks[dk], i;
+    if (base === undefined) {
+      base = sgState();
+      for (i = 0; i < ctx.teach.length && base; i++) if (!sgTeacher(base, ctx.teach[i], ctx.ch, p.desk)) base = null;
+      ctx.desks[dk] = base;
+    }
+    if (!base) return null;
+    var S = sgCopy(base), o = { front: p.front, aisle: Math.max(sgB, p.aisle), join: p.join || 1, wall: p.wall }, ok;
+    if (p.wallFirst && !sgWallPieces(S, ctx)) return null;
+    if (style === 'rows') ok = sgBand(S, ctx.tables.map(function (t) { var k = t + ':' + sgB; if (!ctx.facing[k]) ctx.facing[k] = sgFacingUnit(t, ctx.ch); return ctx.facing[k]; }), o);
+    else if (style === 'groups') ok = sgBand(S, sgGroupUnits(ctx, p), o);
+    else if (style === 'u') ok = sgU(S, ctx, p);
+    else ok = sgPerimeter(S, ctx, p);
+    if (!ok) return null;
+    if (!p.wallFirst && !sgWallPieces(S, ctx)) return null;
+    return S.pcs;
+  }
+  function sgGroupUnits(ctx, p) {
+    var out = [], by = {}, order = [];
+    ctx.tables.forEach(function (t) { if (!by[t]) { by[t] = 0; order.push(t); } by[t]++; });
+    order.forEach(function (t) {
+      var T = TYPES[t], n = by[t], i;
+      if (T.shape !== 'rect') { var R = sgRoundUnit(t, ctx.ch); for (i = 0; i < n; i++) out.push(R); return; }
+      var m = Math.max(T.w, T.h) >= 3.5 ? (p.big ? 4 : 2) : (p.big ? 6 : 4);
+      function pod(k) {
+        var U = sgPodUnit(t, k, ctx.ch);
+        if (p.side) return sgRotU(U, 1);
+        /* Groups may stand side by side, table end to table end, in sets of p.join. */
+        if (p.join > 1) { U.join = true; U.pad = [U.pad[0], 0, U.pad[2], 0]; }
+        return U;
+      }
+      var full = Math.floor(n / m), rem = n % m;
+      if (full) { var U = pod(m); for (i = 0; i < full; i++) out.push(U); }
+      if (rem) out.push(pod(rem));
+    });
+    return out;
+  }
+  /* The choices to try for a style, nicest first: wider walkways, the usual spot for the teacher desk… */
+  function sgParams(style, ctx) {
+    var out = [], desks = !ctx.teach.length ? ['none'] : (style === 'u' || style === 'walls') ? ['center', 'left', 'right', 'back', 'side'] : ['left', 'right', 'back', 'center', 'side'];
+    var aisles = style === 'walls' ? [2.5, SGB] : [3, 2.5, 2, SGB], fronts = style === 'walls' ? [4] : [4, 3, 6, 2.25], wfs = ctx.wall.length ? [false, true] : [false];
+    var extra = style === 'rows' ? [{ join: 2 }, { join: 3 }, { join: 1 }, { join: 4 }]
+      : style === 'groups' ? [{ side: true, big: false }, { side: false, big: false }, { side: false, big: false, join: 2 }, { side: true, big: true }, { side: false, big: true }, { side: false, big: false, join: 3 }]
+      : style === 'u' ? [{ pick: 0 }, { pick: 0, reg: 1 }, { pick: 1 }, { pick: 1, reg: 1 }, { pick: 2 }, { pick: 2, reg: 1 }] : [{}];
+    /* Walkways along the side walls first; then (rows and groups) furniture may touch the walls. */
+    var walls = style === 'rows' || style === 'groups' ? [SGW, 0] : [SGW];
+    walls.forEach(function (wall) { aisles.forEach(function (aisle) { fronts.forEach(function (front) { extra.forEach(function (e) { desks.forEach(function (desk) { wfs.forEach(function (wf) {
+      out.push({ wall: wall, aisle: aisle, front: front, join: e.join || 1, side: !!e.side, big: !!e.big, pick: e.pick || 0, reg: e.reg || 0, desk: desk, wallFirst: wf });
+    }); }); }); }); }); });
+    return out;
+  }
+  /* Is there a path from a door to the space behind every chair? The path must be about as wide as
+     the space behind a chair (1⅜′, allowing for the grid). Works on a grid of small squares
+     (⅛′ in a normal classroom): blocked where there is furniture, a fixture or no room. */
+  function sgReach(list) {
+    var B = RB(), big = Math.max(B.maxX, B.maxY), cs = big > 80 ? 0.5 : big > 40 ? 0.25 : 0.125, q = Math.round((SGB - 0.125) / cs);
+    var nx = Math.ceil(B.maxX / cs - 1e-6), ny = Math.ceil(B.maxY / cs - 1e-6), W1 = nx + 1, i, j, k;
+    var blk = new Uint8Array(nx * ny);
+    for (j = 0; j < ny; j++) for (i = 0; i < nx; i++) if (!pointIn((i + 0.5) * cs, (j + 0.5) * cs, room.outline)) blk[j * nx + i] = 1;
+    function cells(b) { return { i1: Math.max(0, Math.floor(b.x1 / cs + 1e-6)), i2: Math.min(nx, Math.ceil(b.x2 / cs - 1e-6)), j1: Math.max(0, Math.floor(b.y1 / cs + 1e-6)), j2: Math.min(ny, Math.ceil(b.y2 / cs - 1e-6)) }; }
+    function mark(b) { var c = cells(b), a, d; for (d = c.j1; d < c.j2; d++) for (a = c.i1; a < c.i2; a++) blk[d * nx + a] = 1; }
+    list.forEach(function (it) { mark(box(it)); });
+    room.fixtures.forEach(function (f) { mark(fixBox(f)); });
+    function prefix(get) {
+      var P = new Int32Array(W1 * (ny + 1)), a, d;
+      for (d = 0; d < ny; d++) for (a = 0; a < nx; a++) P[(d + 1) * W1 + a + 1] = get(a, d) + P[d * W1 + a + 1] + P[(d + 1) * W1 + a] - P[d * W1 + a];
+      return P;
+    }
+    function sum(P, i1, j1, i2, j2) { return P[j2 * W1 + i2] - P[j1 * W1 + i2] - P[j2 * W1 + i1] + P[j1 * W1 + i1]; }
+    var ps = prefix(function (a, d) { return blk[d * nx + a]; }), sx = nx - q + 1, sy = ny - q + 1;
+    if (sx < 1 || sy < 1) return false;
+    var seen = new Uint8Array(sx * sy), queue = [];
+    function visit(a, d) { if (a < 0 || d < 0 || a >= sx || d >= sy || seen[d * sx + a]) return; if (sum(ps, a, d, a + q, d + q)) return; seen[d * sx + a] = 1; queue.push(d * sx + a); }
+    room.features.forEach(function (f) {
+      if (f.kind !== 'door') return;
+      var sg = inwardSign(f), c = fHoriz(f) ? f.y1 : f.x1;
+      var cc = cells(fHoriz(f) ? { x1: f.x1, x2: f.x2, y1: Math.min(c, c + sg), y2: Math.max(c, c + sg) } : { y1: f.y1, y2: f.y2, x1: Math.min(c, c + sg), x2: Math.max(c, c + sg) });
+      for (var d = cc.j1 - q + 1; d < cc.j2; d++) for (var a = cc.i1 - q + 1; a < cc.i2; a++) visit(a, d);
+    });
+    for (k = 0; k < queue.length; k++) { var a0 = queue[k] % sx, d0 = (queue[k] - a0) / sx; visit(a0 + 1, d0); visit(a0 - 1, d0); visit(a0, d0 + 1); visit(a0, d0 - 1); }
+    var dif = new Int32Array(W1 * (ny + 1));
+    queue.forEach(function (s) { var a = s % sx, d = (s - a) / sx; dif[d * W1 + a]++; dif[d * W1 + a + q]--; dif[(d + q) * W1 + a]--; dif[(d + q) * W1 + a + q]++; });
+    for (j = 0; j <= ny; j++) for (i = 0; i <= nx; i++) dif[j * W1 + i] += (i ? dif[j * W1 + i - 1] : 0) + (j ? dif[(j - 1) * W1 + i] : 0) - (i && j ? dif[(j - 1) * W1 + i - 1] : 0);
+    var pc = prefix(function (a, d) { return dif[d * W1 + a] > 0 ? 1 : 0; });
+    for (k = 0; k < list.length; k++) {
+      if (TYPES[list[k].t].cls !== 'chr') continue;
+      var cb = cells(sgBack(box(list[k]), list[k].r, SGB));
+      if (cb.i2 <= cb.i1 || cb.j2 <= cb.j1 || !sum(pc, cb.i1, cb.j1, cb.i2, cb.j2)) return false;
+    }
+    return true;
+  }
+  /* The space behind a chair (d deep), where it is pulled out. */
+  function sgBack(b, r, d) {
+    return r === 0 ? { x1: b.x1, x2: b.x2, y1: b.y2, y2: b.y2 + d } : r === 1 ? { x1: b.x1 - d, x2: b.x1, y1: b.y1, y2: b.y2 }
+      : r === 2 ? { x1: b.x1, x2: b.x2, y1: b.y1 - d, y2: b.y1 } : { x1: b.x2, x2: b.x2 + d, y1: b.y1, y2: b.y2 };
+  }
+  /* Every rule, on finished pieces in the current room. */
+  function sgCheck(pcs) {
+    var list = pcs.map(function (p) { return mk(p.t, p.x, p.y, p.r); });
+    return sgWith(room, list, function () {
+      computeIssues();
+      if (issues.length) return false;
+      /* A narrow walkway is allowed only behind a chair, and only down to SGB. */
+      var byId = {}; list.forEach(function (it) { byId[it.id] = it; });
+      if (warns.some(function (w) { return w.g < SGB - 0.02 || !w.ids.some(function (id) { return byId[id] && TYPES[byId[id].t].cls === 'chr'; }); })) return false;
+      var fx = room.fixtures.map(fixBox), boxes = list.map(box), i, j;
+      for (i = 0; i < list.length; i++) {
+        if (isSpare(boxes[i])) return false;
+        if (TYPES[list[i].t].cls !== 'chr') continue;
+        var bk = sgBack(boxes[i], list[i].r, SGB);
+        if (!inRoom(bk, false) || sgHitAny(bk, fx)) return false;
+        for (j = 0; j < list.length; j++) if (j !== i && overlap(bk, boxes[j]) > 0.01) return false;
+      }
+      return sgReach(list);
+    });
+  }
+  /* counts: how many of each type (chairs come with the tables). side: the front of the room.
+     Returns up to three { st, pcs } in room coordinates, each different and each checked. */
+  function sgRun(counts, side) {
+    var ch = ORDER.filter(function (t) { return TYPES[t].cls === 'chr'; })[0] || null, fr = sgFrame(side), found = [];
+    sgWith(sgLocalRoom(fr), [], function () {
+      var ctx = { ch: ch, teach: [], tables: [], wall: [], desks: {}, facing: {} };
+      ORDER.forEach(function (t) {
+        var T = TYPES[t], n = counts[t] || 0, i;
+        if (!n || T.cls === 'chr') return;
+        for (i = 0; i < n; i++) {
+          if (T.cls === 'tbl') ctx.tables.push(t);
+          else if (/teacher/i.test(T.name)) ctx.teach.push(t);
+          else ctx.wall.push(t);
+        }
+      });
+      ctx.wall.sort(function (a, b) { return TYPES[b].w * TYPES[b].h - TYPES[a].w * TYPES[a].h; });
+      var hasRect = ctx.tables.some(function (t) { return TYPES[t].shape === 'rect'; });
+      SG_STYLES.forEach(function (st) {
+        if (found.length >= 3 || (st.key !== 'rows' && !hasRect)) return;
+        var P = sgParams(st.key, ctx), end = Date.now() + 4000;
+        for (var i = 0; i < P.length && Date.now() < end; i++) {
+          var pcs = sgGen(st.key, ctx, P[i]);
+          if (pcs && sgCheck(pcs)) { found.push({ st: st, pcs: pcs }); break; }
+        }
+      });
+    });
+    var seen = {};
+    return found.map(function (f) {
+      return { st: f.st, pcs: f.pcs.map(function (p) { var b = fr.rect(sgBox(p), fr.back); return { t: p.t, x: b.x1, y: b.y1, r: (p.r + side) % 4 }; }) };
+    }).filter(function (f) {
+      var k = JSON.stringify(f.pcs);
+      if (seen[k]) return false;
+      seen[k] = 1;
+      return sgCheck(f.pcs);
+    });
+  }
+  /* Adds each suggestion as a new layout: a copy of this one's room with the suggested furniture. */
+  function sgMake(found) {
+    sync();
+    var names = [], first = null;
+    found.forEach(function (f) {
+      var r = JSON.parse(JSON.stringify(room));
+      r.id = newId('r'); r.name = uniqueName('Suggested: ' + f.st.name); r.layouts = [];
+      r.draft = { name: r.name, items: f.pcs.map(function (p) { return { t: p.t, x: r2(p.x), y: r2(p.y), r: p.r }; }), t: Date.now() };
+      store.rooms.push(r); names.push('"' + r.name + '"');
+      if (!first) first = r.id;
+    });
+    var was = room.name;
+    setRoom(first); resetView();
+    var list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    setStatus((names.length === 3 ? 'Made 3 new layouts: ' : 'Only ' + names.length + (names.length === 1 ? ' layout' : ' layouts') + ' could fit everything: ') + list +
+      '. Switch between them in the Layout list. "' + was + '" hasn\'t changed.');
+  }
+
   /* ---------- pointer ---------- */
   function toFt(e) {
     var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
@@ -2529,11 +3143,76 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('dlg-clear-cancel').addEventListener('click', function () { clearDlg.close(); });
   $('dlg-clear-ok').addEventListener('click', function () { clearDlg.close(); startClear(); });
   clearDlg.addEventListener('click', function (e) { if (e.target === clearDlg) clearDlg.close(); });
+  /* Smart suggestions: the box asks for the furniture counts and the front of the room, and shows the door. */
+  var sugDlg = $('dlg-sug');
+  function sgMsg(t) { $('sg-msg').textContent = t || ''; }
+  function sgChairLine() {
+    var ch = ORDER.filter(function (t) { return TYPES[t].cls === 'chr'; })[0], n = 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#sg-list input'), function (inp) {
+      var v = Math.max(0, Math.round(Number(inp.value) || 0)); n += v * (TYPES[inp.getAttribute('data-t')].chairs || 0);
+    });
+    $('sg-chairs').textContent = !ch ? 'Your furniture list has no chairs, so none are added.' : 'Plus ' + n + (n === 1 ? ' chair' : ' chairs') + ': one for each seat at these tables and desks.';
+  }
+  function openSuggest() {
+    closeDrops();
+    if (typeof sugDlg.showModal !== 'function') { setStatus('Smart suggestions need a newer web browser.'); return; }
+    var counts = {}, list = $('sg-list'), doors = room.features.filter(function (f) { return f.kind === 'door'; });
+    ORDER.forEach(function (t) { counts[t] = 0; });
+    items.forEach(function (it) { counts[it.t] = (counts[it.t] || 0) + 1; });
+    list.innerHTML = ORDER.filter(function (t) { return TYPES[t].cls !== 'chr'; }).map(function (t) {
+      var T = TYPES[t];
+      return '<label class="sg-row"><span class="nm"><span class="swatch ' + GROUPS[T.cls].sw + '" aria-hidden="true"></span>' + esc(T.name) + '</span>' +
+        '<input type="number" min="0" max="99" step="1" data-t="' + esc(t) + '" value="' + counts[t] + '" aria-label="How many ' + esc(T.name) + '"></label>';
+    }).join('');
+    Array.prototype.forEach.call(list.querySelectorAll('input'), function (inp) { inp.addEventListener('input', sgChairLine); });
+    sgChairLine();
+    /* The front starts as the side with the longest whiteboard or projector screen. */
+    var boards = room.features.filter(function (f) { return f.kind === 'whiteboard' || f.kind === 'screen'; }).sort(function (a, b) { return fLen(b) - fLen(a); });
+    var bside = {}; boards.forEach(function (f) { bside[sgSideOf(f)] = 1; });
+    $('sg-front').innerHTML = SG_SIDES.map(function (s, i) { return '<option value="' + i + '">' + s + (bside[i] ? ' (whiteboard)' : '') + '</option>'; }).join('');
+    $('sg-front').value = String(boards.length ? sgSideOf(boards[0]) : 0);
+    var dl = $('sg-door');
+    if (!doors.length) {
+      dl.className = 'sg-door bad';
+      dl.textContent = 'This room has no door yet. Close this box, add one with Add to the Wall → Door, then come back.';
+    } else {
+      dl.className = 'sg-door';
+      var sides = []; doors.forEach(function (f) { var s = SG_SIDES[sgSideOf(f)].toLowerCase(); if (sides.indexOf(s) < 0) sides.push(s); });
+      dl.textContent = '✓ ' + (doors.length === 1 ? 'Door' : doors.length + ' doors') + ': ' + sides.join(' and ') + '. Nothing will block ' + (doors.length === 1 ? 'it' : 'them') + '.';
+    }
+    $('sg-go').disabled = !doors.length;
+    $('sg-go').textContent = 'Make 3 layouts';
+    sgMsg('');
+    sugDlg.showModal();
+  }
+  $('btn-suggest').addEventListener('click', openSuggest);
+  $('sg-cancel').addEventListener('click', function () { sugDlg.close(); });
+  sugDlg.addEventListener('click', function (e) { if (e.target === sugDlg && !$('sg-go').disabled) sugDlg.close(); });
+  $('sg-go').addEventListener('click', function () {
+    var counts = {}, tables = 0, go = $('sg-go'), side = Number($('sg-front').value) || 0;
+    Array.prototype.forEach.call(document.querySelectorAll('#sg-list input'), function (inp) {
+      var t = inp.getAttribute('data-t'), v = Math.max(0, Math.min(99, Math.round(Number(inp.value) || 0)));
+      counts[t] = v; if (TYPES[t].cls === 'tbl') tables += v;
+    });
+    if (!tables) { sgMsg('Enter how many student tables or desks the room has.'); return; }
+    go.disabled = true; go.textContent = 'Working…'; sgMsg('');
+    /* A moment's pause so "Working…" shows before the search starts. */
+    setTimeout(function () {
+      var found = [];
+      try { found = sgRun(counts, side); } catch (err) { if (window.console) console.error(err); found = []; }
+      go.disabled = false; go.textContent = 'Make 3 layouts';
+      if (!found.length) {
+        sgMsg('All of this furniture doesn\'t fit in this room with 2′ walkways, at least 1½′ behind every chair, and the doorway clear. Try fewer pieces, or check the wall lengths.');
+        return;
+      }
+      sugDlg.close(); sgMake(found);
+    }, 40);
+  });
   $('btn-flip-lr').addEventListener('click', function () { closeDrops(); flipRoom(true); });
   $('btn-flip-fb').addEventListener('click', function () { closeDrops(); flipRoom(false); });
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || clearDlg.open) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || clearDlg.open || sugDlg.open) return;
     var mod = e.ctrlKey || e.metaKey, k = e.key;
     if (drawing) { if (k === 'Escape') cancelDraw(); return; }
     if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
