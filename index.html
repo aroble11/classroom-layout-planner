@@ -666,7 +666,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* Furniture types belong to a room. TYPES and ORDER always describe the active room's list.
      A type is { id, name, shape, w, h, cls, owned, chairs }: cls is the color group, owned is how
      many the room has (no longer shown; null for no limit), chairs is how many chairs adding one
-     brings with it. Student tables get one chair per 2½′ of their long side unless set by hand. */
+     brings with it. Student tables get one chair per 2½′ of their long side unless set by hand.
+     A type can also have hand, the number of chairs if it was set by hand (see setType), and depth,
+     the depth a round piece had before it was made round. */
   var TYPES = {}, ORDER = [];
   var GROUPS = { tbl: { name: 'Student table (teal)', sw: 'sw-tbl' }, chr: { name: 'Chair (gray)', sw: 'sw-chr' }, oth: { name: 'Other (purple)', sw: 'sw-oth' } };
   var SHAPES = { rect: 'Rectangle', round: 'Round', kidney: 'Kidney' };
@@ -700,6 +702,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (cls === 'chr') return 0;
     if (typeof chairs === 'number' && isFinite(chairs)) return Math.max(0, Math.min(8, Math.round(chairs)));
     return cls === 'tbl' ? autoChairs(w, h, shape) : 0;
+  }
+  /* Gives a type another color group, shape or size. Its number of chairs follows, unless it was set by hand:
+     then it stays, also after a time as a gray chair, which brings none. Before Dec 2026 hand wasn't kept, so
+     without it any number other than the usual one counts as set by hand. */
+  function setType(T, cls, shape, w, h) {
+    if (T.hand === undefined && T.chairs !== chairsFor(T.cls, T.w, T.h, null, T.shape)) T.hand = T.chairs;
+    T.cls = cls; T.shape = shape; T.w = w; T.h = h;
+    T.chairs = chairsFor(cls, w, h, T.hand, shape);
   }
   /* The furniture of the original room. Rooms saved before furniture lists existed get this list. */
   function legacyTypes() {
@@ -737,7 +747,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
         before = JSON.stringify(have);
         if ((fresh || have.w === OLD_WIDTHS[k]) && have.shape === was.shape && have.w === was.w && have.h === was.h) { have.shape = s.shape; have.w = s.w; have.h = s.h; }
         if (fresh && have.cls === was.cls) have.cls = s.cls;
-        if (fresh && have.chairs === was.chairs) have.chairs = chairsFor(s.cls, s.w, s.h, s.chairs, s.shape);
+        if (fresh && have.hand === undefined && have.chairs === was.chairs) have.chairs = chairsFor(s.cls, s.w, s.h, s.chairs, s.shape);
         if (JSON.stringify(have) !== before) added = true;
       }
       if (have || offered) return;
@@ -799,7 +809,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (owned !== null && (!isFinite(owned) || owned < 0)) owned = null;
       seen[t.id] = 1;
       var cls = GROUPS[t.cls] ? t.cls : 'oth', ch = typeof t.chairs === 'number' ? t.chairs : (cls !== 'tbl' && t.chair === true ? 1 : null);
-      out.push({ id: t.id.slice(0, 40), name: (typeof t.name === 'string' && t.name.trim()) ? t.name.trim().slice(0, 40) : 'Furniture', shape: shape, w: r2(w), h: r2(d), cls: cls, owned: owned, chairs: chairsFor(cls, w, d, ch, shape) });
+      var T = { id: t.id.slice(0, 40), name: (typeof t.name === 'string' && t.name.trim()) ? t.name.trim().slice(0, 40) : 'Furniture', shape: shape, w: r2(w), h: r2(d), cls: cls, owned: owned, chairs: chairsFor(cls, w, d, ch, shape) };
+      /* hand is always the same number as chairs, except on a gray chair, where chairs is 0 and hand can be 0 to 8. */
+      if (typeof t.hand === 'number' && t.hand === (cls === 'chr' ? chairsFor('oth', w, d, t.hand) : T.chairs)) T.hand = t.hand;
+      if (shape === 'round' && typeof t.depth === 'number' && t.depth >= 0.2 && t.depth <= 40) T.depth = r2(t.depth);
+      out.push(T);
     });
     return out;
   }
@@ -1905,7 +1919,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       var tip = (T.chairs ? 'Adds this with ' + (T.chairs === 1 ? 'a chair' : T.chairs + ' chairs') + '. ' : '') + counts[t] + ' in the room' + (spare[t] ? ', ' + spare[t] + ' spare' : '');
       add.title = tip; add.setAttribute('aria-label', 'Add ' + T.name);
       add.children[0].className = 'swatch ' + GROUPS[T.cls].sw; add.children[1].textContent = T.name;
-      minus.setAttribute('aria-label', 'Remove one ' + T.name); minus.disabled = !(counts[t] + spare[t]);
+      minus.setAttribute('aria-label', 'Remove one ' + T.name); minus.disabled = !counts[t];
       ct.textContent = counts[t]; ct.title = tip;
       plus.setAttribute('aria-label', 'Add one ' + T.name);
     });
@@ -2102,12 +2116,18 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (T) T.name = v; else if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
       changed();
     } else if (id === 'sb-all') sizeAll = el.checked;
-    else if (id === 'sb-cls') { sCommit(); T.cls = v; T.chairs = chairsFor(v, T.w, T.h, null, T.shape); useTypes(); changed(); }
-    else if (id === 'sb-shape') { sCommit(); T.shape = v; if (v === 'round') T.h = T.w; T.chairs = chairsFor(T.cls, T.w, T.h, null, T.shape); changed(); }
-    else if (id === 'sb-chairs') {
+    else if (id === 'sb-cls') { sCommit(); setType(T, v, T.shape, T.w, T.h); useTypes(); changed(); }
+    else if (id === 'sb-shape') {
+      sCommit();
+      /* A round piece is as deep as it is wide. The depth it had is kept, to give back with its next shape. */
+      var deep = T.depth || T.h;
+      delete T.depth;
+      if (v === 'round' && deep !== T.w) T.depth = deep;
+      setType(T, T.cls, v, T.w, v === 'round' ? T.w : deep); changed();
+    } else if (id === 'sb-chairs') {
       var n = Math.round(Number(v));
       if (!isFinite(n) || n < 0 || n > 8) { setStatus('Enter a number of chairs from 0 to 8.'); return; }
-      sCommit(); T.chairs = n; changed();
+      sCommit(); T.hand = T.chairs = n; changed();
       setStatus('Each new ' + T.name + ' now comes with ' + (n === 0 ? 'no chairs' : n === 1 ? 'one chair' : n + ' chairs') + '. Pieces already in the room are unchanged.');
     } else if (id === 'sb-under') { sCommit(); o.under = el.checked; changed(); }
     else if (id === 'sb-keep') {
@@ -2183,15 +2203,16 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (tw === T.w && th === T.h) return;
     sCommit();
     var label = round ? fmtFine(tw) + ' across' : fmtFine(tw) + ' × ' + fmtFine(th);
-    /* A chair count that was never changed by hand follows the new size. */
-    var autoNow = T.chairs === chairsFor(T.cls, T.w, T.h, null, T.shape), newChairs = autoNow ? chairsFor(T.cls, tw, th, null, T.shape) : T.chairs;
     if (sizeAll) {
-      T.w = tw; T.h = th; T.chairs = newChairs;
+      setType(T, T.cls, T.shape, tw, th);
       setStatus('Every ' + T.name + ' is now ' + label + '.');
     } else {
       var base = T.name.replace(/\s*\([^)]*\)$/, '').slice(0, 24), nm = base + ' (' + (round ? fmtFine(tw) + ' round' : fmtFine(tw) + ' × ' + fmtFine(th)) + ')';
       var nt = room.types.filter(function (x) { return x.name === nm && x.shape === T.shape && x.cls === T.cls && x.w === tw && x.h === th; })[0];
-      if (!nt) { nt = { id: newId('t'), name: nm, shape: T.shape, w: tw, h: th, cls: T.cls, owned: null, chairs: newChairs }; room.types.push(nt); }
+      if (!nt) {
+        nt = JSON.parse(JSON.stringify(T)); nt.id = newId('t'); nt.name = nm; nt.owned = null;
+        setType(nt, T.cls, T.shape, tw, th); room.types.push(nt);
+      }
       fz.list.forEach(function (it) { it.t = nt.id; });
       useTypes();
       setStatus((fz.list.length === 1 ? 'This piece is' : 'These pieces are') + ' now "' + nm + '". Other pieces kept their size.');
@@ -2293,11 +2314,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     return out;
   }
-  /* Removes one piece of a type: a selected one if there is one, otherwise the one added most recently. */
+  /* Removes one piece of a type from the room, so the number beside the − always goes down by one: a selected
+     one if there is one, otherwise the one added most recently. Furniture in the holding area stays, even a
+     piece that is still selected because it was just put there. Delete removes that. */
   function removeItem(t) {
-    var pick = null, i;
-    for (i = items.length - 1; i >= 0 && !pick; i--) if (items[i].t === t && selected.has(items[i].id)) pick = items[i];
-    for (i = items.length - 1; i >= 0 && !pick; i--) if (items[i].t === t) pick = items[i];
+    var inRoom = items.filter(function (x) { return x.t === t && !isSpare(box(x)); });
+    var pick = inRoom.filter(function (x) { return selected.has(x.id); }).pop() || inRoom.pop();
     if (!pick) return;
     commit();
     items = items.filter(function (x) { return x !== pick; }); selected.delete(pick.id); changed();
@@ -3352,6 +3374,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('sizebox').addEventListener('change', boxChange);
   $('sizebox').addEventListener('focusout', function () { typing = null; });
   $('sizebox').addEventListener('click', boxClick);
+  /* Browsers change the number when the mouse wheel is rolled over the number box being typed in. Here it scrolls,
+     as it does everywhere else: the nearest thing around the box that can scroll, or else the page. This goes for
+     every number box, in the Edit box and in Smart suggestions. */
+  function wheelScrolls(e) {
+    var el = e.target, was;
+    if (el !== document.activeElement) return;
+    e.preventDefault();
+    if (!e.ctrlKey) while ((el = el.parentElement)) {
+      was = el.scrollTop; el.scrollTop += e.deltaY;
+      if (el.scrollTop !== was) return;
+    }
+  }
+  document.addEventListener('focusin', function (e) { if (e.target.type === 'number') e.target.addEventListener('wheel', wheelScrolls, { passive: false }); });
   /* The Edit box and the small bar above a piece stay where they are while the mouse button is down on them.
      That click may first finish a size being typed, which would move them, and the click would miss. A key or
      a click elsewhere lets go too, because an open drop-down list can swallow the button coming up. */
@@ -3587,7 +3622,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
        v2: adds room: { id, name, outline, features, fixtures, zones }
        v3: room also has types, its furniture list (older rooms get the original room's furniture).
            Since Nov 2026 a type may carry chairs (a number) and a zone depth, pre and post (see zoneRect).
-           Both are additions older planners ignore, so the version stayed 3. */
+           Since Dec 2026 a type may carry hand and depth (see setType and TYPES).
+           All are additions older planners ignore, so the version stayed 3. */
   var FILE_KEY = 'classroom-layout-planner', FILE_V = 3;
   var crcTable = null;
   function crc32(u8) {
