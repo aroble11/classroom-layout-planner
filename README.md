@@ -13,7 +13,7 @@ Open it here: https://aroble11.github.io/classroom-layout-planner/
 `furniture.csv` is the place to add furniture for everyone. When the planner opens, each layout gets every piece in the file that it doesn't have yet (matched by name), added to the end of its furniture list.
 
 - Each name is added to a layout only once. If someone removes it from their list, it doesn't come back.
-- Changing a size or color in the file doesn't change layouts that already have that piece. Change those with the **Edit** button in the planner.
+- Changing a size or color in the file changes what people get the first time they open the planner. Layouts that already have that piece keep their own. Change those with the **Edit** button in the planner.
 
 | Column | What to put in it |
 |---|---|

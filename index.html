@@ -716,23 +716,38 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* furniture.csv, once loaded: the owner's one place to add furniture types. Each layout gets
      every name in it that it doesn't have yet. room.csvSeen remembers the names already offered
      to that layout, so a type removed from a layout's list doesn't come back, and a size changed
-     in the file doesn't overwrite a layout's own size. */
+     in the file doesn't overwrite a layout's own size. The pieces a new layout starts with
+     (legacyTypes) take the file's size, color and chairs the first time. An uploaded layout keeps its own. */
   var CSV_LIST = [];
-  function applyCsv(r) {
+  /* Until Dec 2026 those pieces ignored the file, so older layouts and files can still have these two built-in
+     widths. The size boxes can't make them (2′ 2″ is 2.167), so they were never chosen by hand and are put right. */
+  var OLD_WIDTHS = { 'cow cart': 2.17, 'teacher desk': 3.92 };
+  function applyCsv(r, uploaded) {
     if (!CSV_LIST.length) return false;
     var seen = Array.isArray(r.csvSeen) ? r.csvSeen : [], added = false;
+    /* Still exactly the furniture it started with? */
+    var starter = r.draft.items.length > 0 && JSON.stringify(starterItems(r.types)) === JSON.stringify(r.draft.items);
     function key(n) { return n.trim().toLowerCase(); }
+    function named(list, k) { return list.filter(function (t) { return key(t.name) === k; })[0]; }
     CSV_LIST.forEach(function (s) {
-      var k = key(s.name);
-      if (seen.indexOf(k) >= 0) return;
-      seen.push(k);
-      if (r.types.some(function (t) { return key(t.name) === k; })) return;
+      var k = key(s.name), have = named(r.types, k), was = named(legacyTypes(), k), offered = seen.indexOf(k) >= 0, fresh = !offered && !uploaded, before;
+      if (!offered) seen.push(k);
+      if (have && was) {
+        /* Each part that is still as it was built in, so not changed by hand. */
+        before = JSON.stringify(have);
+        if ((fresh || have.w === OLD_WIDTHS[k]) && have.shape === was.shape && have.w === was.w && have.h === was.h) { have.shape = s.shape; have.w = s.w; have.h = s.h; }
+        if (fresh && have.cls === was.cls) have.cls = s.cls;
+        if (fresh && have.chairs === was.chairs) have.chairs = chairsFor(s.cls, s.w, s.h, s.chairs, s.shape);
+        if (JSON.stringify(have) !== before) added = true;
+      }
+      if (have || offered) return;
       var id = s.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'item', tid = id, i = 2;
       while (r.types.some(function (t) { return t.id === tid; })) tid = id + '-' + (i++);
       r.types.push({ id: tid, name: s.name, shape: s.shape, w: s.w, h: s.h, cls: s.cls, owned: null, chairs: chairsFor(s.cls, s.w, s.h, s.chairs, s.shape) });
       added = true;
     });
     r.csvSeen = seen.slice(0, 300);
+    if (added && starter) r.draft.items = starterItems(r.types);
     return added;
   }
   function splitCSV(line) {
@@ -827,6 +842,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (!f) return i + '″';
     return i ? f + '′ ' + i + '″' : f + '′';
   }
+  /* Anything that can come from a layout file (names, labels, ids) goes through this before it goes into HTML. */
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function overlap(a, b) { var w = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), h = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1); return (w > 0 && h > 0) ? w * h : 0; }
   /* Overlap test for two pieces given as { b: box, round: true|false }. Round pieces are tested as true circles. */
@@ -937,12 +953,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     r.outline = [[0, 0], [30, 0], [30, 26], [26, 26], [26, 30], [0, 30]];
     r.features = [{ id: 'f1', kind: 'door', label: 'Door', x1: 26, y1: 26.5, x2: 26, y2: 29.5, under: true }];
     r.zones = [{ id: 'z1', label: 'Keep clear', x1: 23, y1: 26.5, x2: 26, y2: 29.5, door: 'f1', auto: false, depth: 3, pre: 0, post: 0 }];
-    /* Chairs sit where adding the desk would put them: centered below the long side, facing it. */
-    r.draft = { name: r.name, t: 0, items: [
-      { t: 'desk', x: 13, y: 3, r: 0 }, { t: 'chair', x: 14.148, y: 5.75, r: 0 },
-      { t: 'single', x: 14, y: 14, r: 0 }, { t: 'chair', x: 14.188, y: 15.75, r: 0 }
-    ] };
+    r.draft = { name: r.name, t: 0, items: starterItems(r.types) };
     return r;
+  }
+  /* The starter room's two desks, each with its chairs where adding the desk would put them. Worked out from the
+     furniture list, so that they still fit together when furniture.csv has other sizes. */
+  function starterItems(types) {
+    var m = typeMap(types), out = [];
+    if (!m.desk || !m.single || !m.chair) return out;
+    [['desk', 13, 3], ['single', 14, 14]].forEach(function (d) {
+      out.push({ t: d[0], x: d[1], y: d[2], r: 0 });
+      out = out.concat(chairsAt(m[d[0]], m.chair, d[1], d[2]));
+    });
+    return out;
   }
   function hydrate(arr, map) {
     if (!Array.isArray(arr)) return null;
@@ -978,7 +1001,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     pts = cleanOutline(pts);
     if (!validOutline(pts)) return null;
     function num(v) { v = Number(v); return isFinite(v) ? r2(v) : null; }
-    function sid(v, p) { return (typeof v === 'string' && v) ? v.slice(0, 40) : newId(p); }
+    /* The planner only makes ids of letters, numbers, _ and -. Any other id in a file was put there by someone, so it gets a new one. */
+    function sid(v, p) { return typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : newId(p); }
     function txt(v, d) { return (typeof v === 'string' && v.trim()) ? v.trim().slice(0, 40) : d; }
     var r = { id: sid(o.id, 'r'), name: (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 60) : 'Room', outline: pts, types: sanitizeTypes(o.types), features: [], fixtures: [], zones: [], layouts: [], draft: emptyDraft() };
     if (!r.types.length) r.types = legacyTypes();
@@ -1376,22 +1400,32 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     });
   }
   function zoneFor(f) { return room.zones.filter(function (z) { return z.door === f.id; })[0] || null; }
-  /* After the outline changes, put each wall feature back on the nearest matching wall. Returns how many had to be removed. */
+  /* After the outline changes, put each wall feature back on the nearest matching wall. It keeps its exact place and
+     length if it can: one that reaches past the end of its wall moves back just enough, and one that is longer than
+     its wall is shortened. Returns what to tell the person about that, or ''. */
   function refitFeatures() {
-    var ed = edges(room.outline), dropped = 0;
+    var ed = edges(room.outline), moved = [], cut = [], dropped = 0, note;
     room.features = room.features.filter(function (f) {
-      var h = fHoriz(f), c = h ? f.y1 : f.x1, lo = h ? f.x1 : f.y1, hi = h ? f.x2 : f.y2, best = null, bd = Infinity;
+      var h = fHoriz(f), c = h ? f.y1 : f.x1, lo = h ? f.x1 : f.y1, hi = h ? f.x2 : f.y2, len = hi - lo, best = null, bd = Infinity;
       ed.forEach(function (e) {
         if (e.horiz !== h || e.lo >= hi - E || e.hi <= lo + E) return;
         var d = Math.abs(e.c - c);
         if (d < bd) { bd = d; best = e; }
       });
       if (!best || bd > 2) { dropped++; return false; }
-      placeOnEdge(f, best, (lo + hi) / 2, hi - lo);
+      if (len > best.hi - best.lo + E) { lo = best.lo; hi = best.hi; cut.push(f); }
+      else if (lo < best.lo - E) { lo = best.lo; hi = r2(lo + len); moved.push(f); }
+      else if (hi > best.hi + E) { hi = best.hi; lo = r2(hi - len); moved.push(f); }
+      if (h) { f.x1 = lo; f.x2 = hi; f.y1 = f.y2 = best.c; } else { f.y1 = lo; f.y2 = hi; f.x1 = f.x2 = best.c; }
       return true;
     });
     refreshZones();
-    return dropped;
+    function told(list, did) {
+      var n = list.length;
+      return !n ? '' : ' ' + (n > 2 ? n + ' wall features' : list.map(function (f) { return '"' + (f.label || KINDS[f.kind].name) + '"'; }).join(' and ')) + (n > 1 ? ' were ' : ' was ') + did + ' to fit.';
+    }
+    note = told(moved, 'moved') + told(cut, 'shortened') + (dropped ? ' ' + dropped + (dropped === 1 ? ' wall feature was' : ' wall features were') + ' removed because no wall is near enough.' : '');
+    return note && note + ' Undo brings back what was there.';
   }
   /* Real clear zones plus a 1′ strip in front of any window that furniture can't go under. */
   function allZones() {
@@ -1409,7 +1443,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     room.layouts.forEach(function (l) { l.items.forEach(fn); });
   }
   /* Call after room.outline changes. Moves the outline back to start at 0,0, carries everything in the
-     room with it, keeps spare furniture in the spare strip, and refits wall features. */
+     room with it, keeps spare furniture in the spare strip, and refits wall features. Returns their note. */
   function afterOutline(oldMaxY) {
     var B = RB(), dx = r2(-B.minX), dy = r2(-B.minY), oldSpare = oldMaxY + SPARE_GAP, dSpare = r2((B.maxY + dy) - oldMaxY);
     if (dx || dy) {
@@ -1523,7 +1557,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
         s += '<text class="roomlbl" x="' + tx + '" y="' + ty + '" text-anchor="middle" transform="rotate(' + (out > 0 ? 90 : -90) + ' ' + tx + ' ' + ty + ')">' + esc(f.label) + '</text>';
       }
     }
-    if (setup) s += '<line class="feathit" data-k="feature" data-id="' + f.id + '" ' + la + '/>';
+    if (setup) s += '<line class="feathit" data-k="feature" data-id="' + esc(f.id) + '" ' + la + '/>';
     return s;
   }
   /* Open distance from a piece to the nearest thing in each direction. "to" names what it reached:
@@ -1669,14 +1703,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (opts.zones) {
       s += '<g id="g-zones">';
       allZones().forEach(function (z) {
-        s += '<rect class="zone" ' + (z.id ? 'data-k="zone" data-id="' + z.id + '" ' : '') + rectAttrs(z) + '/>' + centeredText('zonelbl', z, z.label);
+        s += '<rect class="zone" ' + (z.id ? 'data-k="zone" data-id="' + esc(z.id) + '" ' : '') + rectAttrs(z) + '/>' + centeredText('zonelbl', z, z.label);
       });
       s += '</g>';
     }
     s += '<polygon class="wall" points="' + pts(o) + '"/>';
     room.fixtures.forEach(function (f) {
       var b = fixBox(f);
-      s += '<g class="fix" data-k="fixture" data-id="' + f.id + '"><rect class="body" ' + rectAttrs(b) + ' rx="2"/>' + centeredText('', b, f.name) + '</g>';
+      s += '<g class="fix" data-k="fixture" data-id="' + esc(f.id) + '"><rect class="body" ' + rectAttrs(b) + ' rx="2"/>' + centeredText('', b, f.name) + '</g>';
     });
     /* Walls can be dragged on both screens. The length labels are handles too, since boards and
        windows can cover the wall line. They are left out of the downloaded picture and printing. */
@@ -2211,14 +2245,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var it = mk(t, r2(snap(c.x - T.w / 2) + n * 0.5), r2(snap(c.y - T.h / 2) + n * 0.5), 0), sel = [it.id];
     items.push(it);
     var nc = T.chairs || 0, ch = nc ? ORDER.filter(function (id) { return TYPES[id].cls === 'chr'; })[0] : null;
-    if (ch) chairSpots(T, nc, TYPES[ch]).forEach(function (sp) {
-      var C = TYPES[ch], cw = sp.r % 2 ? C.h : C.w, chh = sp.r % 2 ? C.w : C.h;
-      var chair = mk(ch, r2(it.x + sp.x - cw / 2), r2(it.y + sp.y - chh / 2), sp.r);
+    if (ch) chairsAt(T, TYPES[ch], it.x, it.y).forEach(function (c) {
+      var chair = mk(c.t, c.x, c.y, c.r);
       items.push(chair); sel.push(chair.id);
     });
     /* Any wall, door or board selected before is let go, or Delete and the arrow keys would still act on it. */
     ssel = null; selected = new Set(sel); changed();
     if (ch) setStatus('Added a ' + T.name + ' with ' + (nc === 1 ? 'a chair' : nc + ' chairs') + '. They are separate pieces: click one to move it on its own.');
+  }
+  /* The chairs (type C) that come with a table T whose top-left corner is at (x, y). */
+  function chairsAt(T, C, x, y) {
+    return chairSpots(T, T.chairs || 0, C).map(function (sp) {
+      return { t: C.id, x: r2(x + sp.x - (sp.r % 2 ? C.h : C.w) / 2), y: r2(y + sp.y - (sp.r % 2 ? C.w : C.h) / 2), r: sp.r };
+    });
   }
   /* Where a table's chairs go, as chair centers relative to the table's top-left corner, each with
      the quarter turn that faces it toward the table. Spread evenly: along the long side of a
@@ -2310,15 +2349,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     drawing = null; vbLock = null; drag = null; ssel = null; selected = new Set(); sizeOpen = false; pendingTypeDelete = false;
     renderAll();
   }
-  function droppedNote(n) { return n ? ' ' + n + (n === 1 ? ' wall feature was' : ' wall features were') + ' removed because no wall is near enough.' : ''; }
   function setOutline(o, msg) {
     o = cleanOutline(o);
     if (!validOutline(o)) { setStatus('That shape doesn\'t work as a room. Nothing was changed.'); return false; }
     sCommit();
     var oldMaxY = RB().maxY;
     room.outline = o; ssel = null;
-    var n = afterOutline(oldMaxY);
-    changed(); setStatus(msg + droppedNote(n));
+    var note = afterOutline(oldMaxY);
+    changed(); setStatus(msg + note);
     return true;
   }
   function featuresOn(e) {
@@ -2350,9 +2388,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var oldMaxY = RB().maxY, keep = o.length === room.outline.length;
     shiftFeatures(featuresOn(ed[j]), ed[j].horiz, delta);
     room.outline = o;
-    var n = afterOutline(oldMaxY);
+    var note = afterOutline(oldMaxY);
     if (!keep) ssel = null;
-    changed(); setStatus('The wall is now ' + fmtFine(L) + ' long.' + droppedNote(n));
+    changed(); setStatus('The wall is now ' + fmtFine(L) + ' long.' + note);
   }
   /* The ends of wall i whose corner can be cut: an outside corner (the room is on its inside) with
      room on both walls for the cut. Each is { end: 0 or 1, j: the corner's point, word, s: the cut's size }. */
@@ -2430,9 +2468,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       var out = cleanOutline(moveEdge(room.outline, o.i, d));
       if (!validOutline(out) || out.length !== room.outline.length) return;
       sCommit();
-      var oldMaxY = RB().maxY;
+      var oldMaxY = RB().maxY, note;
       shiftFeatures(featuresOn(o), o.horiz, d);
-      room.outline = out; afterOutline(oldMaxY); ssel = null; changed();
+      room.outline = out; note = afterOutline(oldMaxY); ssel = null; changed();
+      if (note) setStatus(note.trim());
       return;
     }
     sCommit();
@@ -3214,7 +3253,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (d.kind === 'wall') {
         var before = JSON.parse(d.base).length;
         room.outline = cleanOutline(room.outline);
-        note = droppedNote(afterOutline(d.oldMaxY));
+        note = afterOutline(d.oldMaxY);
         if (room.outline.length !== before) ssel = null;
       } else if (d.kind === 'feature' || d.kind === 'fend') refreshZones();
       saveStore();
@@ -3666,7 +3705,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var r = sanitizeRoom(roomData || defaultRoom(), false);
     if (!r) return null;
     migrateTypes(r, false);
-    applyCsv(r);
+    applyCsv(r, true);
     r.id = newId('r'); r.name = uniqueName(nm); r.layouts = [];
     r.draft = { name: r.name, items: clean(hydrate(list, typeMap(r.types)) || []), t: Date.now() };
     return r;
@@ -3752,14 +3791,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (f) readUpload(f);
   });
 
-  /* furniture.csv: adds furniture new to the file to every layout's list (see applyCsv). */
+  /* furniture.csv: adds furniture new to the file to every layout's list, and gives a new layout its sizes (see applyCsv). */
   if (window.fetch && /^https?:$/.test(location.protocol)) {
     fetch('furniture.csv', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (t) {
         CSV_LIST = parseStarter(t);
-        var any = takeIn();
+        var any = takeIn(), was;
+        sync(); was = room.draft.items;
         store.rooms.forEach(function (r) { if (applyCsv(r)) any = true; });
-        if (any) { useTypes(); renderAll(); }
+        if (any) useTypes();
+        /* The starter room's chairs moved with the sizes. The pieces keep their ids, so what is selected stays selected. */
+        if (room.draft.items !== was) restore(JSON.stringify(hydrate(room.draft.items).map(function (it, i) {
+          if (items[i] && items[i].t === it.t) it.id = items[i].id;
+          return it;
+        })));
+        if (any) renderAll();
         saveStore();
       }).catch(function () { /* the layouts keep their own lists */ });
   }
