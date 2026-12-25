@@ -10,7 +10,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&display=swap">
+<script>
+/* Google's fonts are added after the page has loaded, so nothing waits for them, and the computer's own font shows
+   until they arrive. An ordinary style sheet link would keep the page blank, and hold back printing, until Google
+   answers. Behind some school filters it never does. (media is "print" until they arrive because browsers only
+   hold back the screen for style sheets meant for it.) */
+window.addEventListener('load', function () {
+  var f = document.createElement('link');
+  f.rel = 'stylesheet'; f.media = 'print';
+  f.onload = function () { f.onload = null; f.media = 'all'; };
+  f.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&display=swap';
+  document.head.appendChild(f);
+});
+</script>
 <style>
 :root { --bg: #FFFFFF; --ink: #0B1324; --muted: #5B6B82; --line: #E3E8EF; --accent: #2563EB; --font: "Inter"; color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; } }

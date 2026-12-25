@@ -7,7 +7,19 @@
 <style>:root{color-scheme:light;box-sizing:border-box}body{margin:0;padding:0}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&family=JetBrains+Mono:wght@400;500&family=Geist+Mono:wght@400;500&display=swap">
+<script>
+/* Google's fonts are added after the page has loaded, so nothing waits for them, and the computer's own font shows
+   until they arrive. An ordinary style sheet link would keep the page blank, and hold back printing, until Google
+   answers. Behind some school filters it never does. (media is "print" until they arrive because browsers only
+   hold back the screen for style sheets meant for it.) */
+window.addEventListener('load', function () {
+  var f = document.createElement('link');
+  f.rel = 'stylesheet'; f.media = 'print';
+  f.onload = function () { f.onload = null; f.media = 'all'; };
+  f.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&family=JetBrains+Mono:wght@400;500&family=Geist+Mono:wght@400;500&display=swap';
+  document.head.appendChild(f);
+});
+</script>
 <style id="app-style">
 /* Layout: drafting-table tool. Plan sheet on the left, a narrow schedule column on the right; stacks on phones. */
 /* Colours and finish. Light is "Horizon"; dark ("Midnight") follows the computer's dark mode.
@@ -587,6 +599,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       <div class="dlg-btns"><button type="button" id="sg-cancel">Cancel</button><button type="button" id="sg-go" class="primary">Make 3 layouts</button></div>
     </div>
   </dialog>
+  <dialog id="dlg-damaged" class="dlg" aria-labelledby="dlg-damaged-title">
+    <div class="dlg-in">
+      <h2 id="dlg-damaged-title">Some saved layouts are damaged</h2>
+      <p id="dlg-damaged-what"></p>
+      <p class="muted" id="dlg-damaged-copy"></p>
+      <div class="dlg-btns"><button type="button" id="dlg-damaged-get">Download a copy</button><button type="button" id="dlg-damaged-ok" class="primary">Continue</button></div>
+    </div>
+  </dialog>
   <p id="print-head"></p>
   <main class="work" id="work">
     <aside class="rail" id="tb-arrange" aria-label="Furniture">
@@ -628,6 +648,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   <footer class="statusbar">
     <span id="seats" class="strong"></span>
     <button id="btn-checks" type="button" class="chk" title="Show the checks"></button>
+    <button id="btn-unsaved" type="button" class="chk bad" title="Try to save again" hidden>Not saved</button>
     <span id="status" aria-live="polite"></span>
     <span id="sub"></span>
     <button id="btn-theme" type="button" class="themebtn"></button>
@@ -784,6 +805,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   var uid = 1;
   function mk(t, x, y, r) { return { id: 'i' + (uid++), t: t, x: x, y: y, r: r || 0 }; }
   function newId(p) { return p + Math.random().toString(36).slice(2, 9); }
+  /* A short code for a text. The same text gets the same code in every tab. */
+  function codeFor(text) { var h = 0, i; for (i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
   function dims(it) { var T = TYPES[it.t]; return (it.r % 2) ? { w: T.h, h: T.w } : { w: T.w, h: T.h }; }
   function box(it) { var d = dims(it); return { x1: it.x, y1: it.y, x2: it.x + d.w, y2: it.y + d.h }; }
   function fixBox(f) { return { x1: f.x, y1: f.y, x2: f.x + f.w, y2: f.y + f.h }; }
@@ -821,9 +844,6 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     return overlap(a.b, b.b) > 0.02;
   }
   function readLS(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function storageWorks() {
-    try { localStorage.setItem('classroom-planner-test', '1'); localStorage.removeItem('classroom-planner-test'); return true; } catch (e) { return false; }
-  }
 
   /* ---------- outline geometry ---------- */
   function bounds(o) {
@@ -1057,6 +1077,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
          original default room, which its furniture positions were made for. */
       var oldDraft = readLS(OLD_DRAFT_KEY), oldSaved = readLS(OLD_SAVED_KEY);
       var d = (oldDraft || oldSaved) ? defaultRoom() : starterRoom(), dmap = typeMap(d.types);
+      /* In place of damaged data it gets an id of its own, or a tab that is still open could take it for the
+         layout it has under the usual id. */
+      if (lastText) d.id += '-' + codeFor(lastText);
       attachZones(d);
       d.layouts = cleanLayouts(oldSaved, dmap);
       if (oldDraft && Array.isArray(oldDraft.items)) {
@@ -1079,6 +1102,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
 
   /* ---------- state ---------- */
+  var lastText = null;   /* the saved data as this tab last read or wrote it */
+  try { lastText = localStorage.getItem(STORE_KEY); } catch (e) { /* storage unavailable */ }
   var store = loadStore();
   var room = null, items = [];
   var selected = new Set(), undoStack = [], redoStack = [];
@@ -1093,14 +1118,24 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
 
   /* ---------- more than one tab ----------
      Every tab holds all the layouts in memory and saves them all together. So whenever another tab has
-     saved, and always just before saving, a tab takes in what changed there (takeIn). lastText is the saved
-     data as this tab last read or wrote it: a layout that is different in storage now was changed in another
-     tab. store.gone lists deleted layouts, so no tab brings one back by saving its own copy of it. */
-  var lastText = null;
-  try { lastText = localStorage.getItem(STORE_KEY); } catch (e) { /* storage unavailable */ }
+     saved, and always just before saving, a tab takes in what changed there (takeIn). A layout that is
+     different in storage now than in lastText was changed in another tab. store.gone lists deleted layouts, so
+     no tab brings one back by saving its own copy of it. */
+  /* Why saving fails at the moment ('full', 'blocked' or 'damaged'), or '' while it works. "Not saved" shows in
+     the status bar for as long as it lasts. */
+  var unsaved = '';
   function writeStore() {
-    var text = JSON.stringify(store);
-    try { localStorage.setItem(STORE_KEY, text); lastText = text; } catch (e) { /* storage unavailable */ }
+    var text = JSON.stringify(store), was = unsaved;
+    unsaved = '';
+    if (damaged && !damaged.kept) unsaved = 'damaged';
+    else try { localStorage.setItem(STORE_KEY, text); lastText = text; } catch (e) { unsaved = /quota/i.test(e.name) ? 'full' : 'blocked'; }
+    $('btn-unsaved').hidden = !unsaved;
+    if (unsaved !== was) setStatus(unsaved ? whyUnsaved() : 'Your changes are saved again.');
+  }
+  function whyUnsaved() {
+    if (unsaved === 'damaged') return 'Your changes are not saved yet. Click "Not saved" to decide about the damaged layouts first.';
+    if (unsaved === 'full') return 'This browser\'s storage is full, so your changes are not saved. Delete a layout you don\'t need, or use Download to keep a copy of this one.';
+    return 'This browser is blocking saved data, so your changes are not saved. Use Download to keep a copy of this layout.';
   }
   function saveStore() {
     var news = takeIn();
@@ -1114,10 +1149,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var text = null, theirs = null, old = null, before = {}, there = {}, any = false;
     try { text = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
     if (!text || text === lastText) return false;
-    try { theirs = JSON.parse(text); old = JSON.parse(lastText); } catch (e) { return false; }
+    try { theirs = JSON.parse(text); } catch (e) { return false; }
+    try { old = JSON.parse(lastText); } catch (e) { /* it was damaged */ }
     if (!theirs || theirs.v !== 3 || !Array.isArray(theirs.rooms)) return false;
     lastText = text; sync();
-    (old && old.rooms || []).forEach(function (r) { before[r.id] = r; });
+    (old && Array.isArray(old.rooms) ? old.rooms : []).forEach(function (r) { if (r) before[r.id] = r; });
     theirs.rooms.forEach(function (o) {
       var b = o && before[o.id], r, mine, now, was, here;
       if (!o) return;
@@ -1163,6 +1199,39 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     setStatus(msg);
   }
   function catchUp() { if (!drag && takeIn()) renderAll(); }
+
+  /* ---------- damaged data ----------
+     If anything saved can't be read when the planner opens, the whole text is copied as it is to a key of its own
+     before anything is saved over it. A box says so each time the planner opens, until Continue is clicked;
+     DAMAGED_KEY holds the name of the copy it is about. The copy stays in the browser after that. If there is no
+     space for a copy, nothing is saved until Continue is clicked. */
+  var DAMAGED_KEY = 'classroom-planner-damaged';
+  /* The names of the layouts in a saved text that can't be fully read. Empty if nothing in it can be read; null if
+     nothing is wrong. */
+  function damagedIn(text) {
+    var raw = null, names = [];
+    function len(a) { return Array.isArray(a) ? a.length : 0; }
+    if (!text) return null;
+    try { raw = JSON.parse(text); } catch (e) { /* damaged */ }
+    if (!raw || !Array.isArray(raw.rooms)) return [];
+    raw.rooms.forEach(function (o) {
+      var r = sanitizeRoom(o, true);
+      if (r && len(o.draft && o.draft.items) <= r.draft.items.length &&
+        ['types', 'features', 'fixtures', 'zones', 'layouts'].every(function (k) { return len(o[k]) <= r[k].length; })) return;
+      names.push(o && typeof o.name === 'string' && o.name.trim() ? '"' + o.name.trim().slice(0, 60) + '"' : 'a layout with no name');
+    });
+    return names.length ? names : null;
+  }
+  /* What the box is about: { text, kept } (kept: there is a copy in this browser), or null. */
+  var damaged = (function () {
+    var copy = null, k;
+    try { k = localStorage.getItem(DAMAGED_KEY); copy = k && localStorage.getItem(k); } catch (e) { return null; }
+    if (!damagedIn(lastText)) return copy ? { text: copy, kept: true } : null;
+    k = DAMAGED_KEY + '-' + codeFor(lastText);
+    try { localStorage.setItem(k, lastText); localStorage.setItem(DAMAGED_KEY, k); return { text: lastText, kept: true }; } catch (e) { /* no space */ }
+    try { localStorage.removeItem(k); } catch (e) { /* storage is blocked */ }
+    return { text: lastText, kept: false };
+  })();
 
   /* ---------- undo steps, kept for each layout ----------
      They are put away (kept, by layout id) while another layout is open, and in sessionStorage through a
@@ -1365,7 +1434,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   loadRoom(byId(store.active));
   nameInput.value = room.name;
   writeStore();
-  if (items.length) setStatus('Picked up where you left off in this browser.');
+  if (items.length && !unsaved && !damaged) setStatus('Picked up where you left off in this browser.');
 
   /* ---------- drawing the plan ---------- */
   function P(v) { return r2(v * S); }
@@ -3313,7 +3382,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* The Details panel (checks and the selected piece) is closed until asked for. */
   $('btn-checks').addEventListener('click', function () { panelOpen = !panelOpen; renderAll(); });
   $('btn-panel-close').addEventListener('click', function () { panelOpen = false; renderAll(); });
-  window.addEventListener('resize', function () { fitPlan(); placeSelBar(); renderSizeBox(); });
+  function refit() { fitPlan(); placeSelBar(); renderSizeBox(); }
+  window.addEventListener('resize', refit);
+  /* The fonts arrive after the plan is drawn, and can change how tall the status bar is. */
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit);
   /* Undo and Redo sit just above the status bar, however tall it is (see .undobar). Rounded down, so that the
      list never shows through a hairline gap between them. */
   if (window.ResizeObserver) new ResizeObserver(function () {
@@ -3337,6 +3409,30 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('dlg-clear-cancel').addEventListener('click', function () { clearDlg.close(); });
   $('dlg-clear-ok').addEventListener('click', function () { clearDlg.close(); startClear(); });
   clearDlg.addEventListener('click', function (e) { if (e.target === clearDlg) clearDlg.close(); });
+  /* The box about damaged saved data (see "damaged data"). Closing it with Esc only puts it off. */
+  var dmgDlg = $('dlg-damaged');
+  function getDamaged() { saveFile(new Blob([damaged.text], { type: 'text/plain' }), 'classroom-planner-damaged-data.txt'); }
+  function doneDamaged() {
+    if (damaged.kept) try { localStorage.removeItem(DAMAGED_KEY); } catch (e) { /* storage is blocked */ }
+    damaged = null;
+    if (unsaved) saveStore();
+  }
+  function showDamaged() {
+    var names = damagedIn(damaged.text) || [], n = names.length;
+    var what = n ? 'The planner could not read everything in ' + names.slice(0, 3).join(', ') + (n > 3 ? ' and ' + (n - 3) + ' more' : '') + '. What it could read is in the Layout menu.'
+      : 'The planner could not read the layouts saved in this browser, so it has started with a new one.';
+    var copy = damaged.kept ? 'A copy of the damaged data is kept in this browser. You can also download it, in case someone can repair it.'
+      : 'This browser\'s storage is too full to keep a copy of the damaged data. Download it now if someone might be able to repair it, because Continue replaces it.';
+    if (typeof dmgDlg.showModal !== 'function') {
+      if (window.confirm(what + ' ' + copy + ' Download a copy now?')) getDamaged();
+      doneDamaged();
+      return;
+    }
+    $('dlg-damaged-what').textContent = what; $('dlg-damaged-copy').textContent = copy;
+    dmgDlg.showModal();
+  }
+  $('dlg-damaged-get').addEventListener('click', getDamaged);
+  $('dlg-damaged-ok').addEventListener('click', function () { dmgDlg.close(); doneDamaged(); });
   /* Smart suggestions: the box asks for the furniture counts and the front of the room, and shows the door. */
   var sugDlg = $('dlg-sug');
   function sgMsg(t) { $('sg-msg').textContent = t || ''; }
@@ -3406,7 +3502,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-flip-fb').addEventListener('click', function () { closeDrops(); flipRoom(false); });
   document.addEventListener('keydown', function (e) {
     var tag = (e.target && e.target.tagName) || '';
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || clearDlg.open || sugDlg.open) return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(tag) || clearDlg.open || sugDlg.open || dmgDlg.open) return;
     var mod = e.ctrlKey || e.metaKey, k = e.key;
     if (drawing) { if (k === 'Escape') cancelDraw(); return; }
     if (mod && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
@@ -3427,14 +3523,16 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   });
 
   /* ---------- saving ---------- */
-  /* Everything saves on its own as you work. Save is there for peace of mind: it saves at once and says so. */
-  $('btn-save').addEventListener('click', function () {
+  /* Everything saves on its own as you work. Save is there for peace of mind: it saves at once and says so, or
+     says why it couldn't. */
+  function saveNow() {
     var nm = (nameInput.value || '').trim().slice(0, 60) || room.name;
     room.name = nm; nameInput.value = nm;
-    if (!storageWorks()) { setStatus('This browser is blocking saved data, so the layout could not be saved. Use Download to keep a copy.'); return; }
     saveStore(); renderChrome();
-    setStatus('Saved "' + nm + '" in this browser. Changes also save on their own as you work.');
-  });
+    setStatus(unsaved ? whyUnsaved() : 'Saved "' + nm + '" in this browser. Changes also save on their own as you work.');
+  }
+  $('btn-save').addEventListener('click', saveNow);
+  $('btn-unsaved').addEventListener('click', function () { if (unsaved === 'damaged') showDamaged(); else saveNow(); });
   /* Keep up with other tabs, and keep the undo steps through a refresh. */
   window.addEventListener('storage', function (e) { if (e.key === STORE_KEY) catchUp(); });
   window.addEventListener('focus', catchUp);
@@ -3531,6 +3629,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var base = nm.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
     return (base || 'classroom-layout') + '.png';
   }
+  function saveFile(blob, fn) {
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = fn; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  }
   function downloadLayout() {
     var nm = room.name;
     var data = { app: FILE_KEY, v: FILE_V, name: nm, items: clean(items), savedAt: Date.now(), room: roomGeom(room) };
@@ -3548,11 +3651,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
           var fr = new FileReader();
           fr.onerror = fail;
           fr.onload = function () {
-            var out = addPngText(new Uint8Array(fr.result), FILE_KEY, asciiJSON(data));
-            var url = URL.createObjectURL(new Blob([out], { type: 'image/png' }));
-            var a = document.createElement('a'), fn = fileName(nm);
-            a.href = url; a.download = fn; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+            var out = addPngText(new Uint8Array(fr.result), FILE_KEY, asciiJSON(data)), fn = fileName(nm);
+            saveFile(new Blob([out], { type: 'image/png' }), fn);
             setStatus('Downloaded ' + fn + '. Keep the file itself: uploading it brings this layout back.');
           };
           fr.readAsArrayBuffer(blob);
@@ -3582,7 +3682,6 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     setStatus('Opened "' + r.name + '" as a new layout. It is in the Layout menu.');
   }
   function addSavedFromFile(list, roomData) {
-    if (!storageWorks()) { setStatus('This browser is blocking saved data, so the layouts could not be added.'); return; }
     sync();
     var added = [];
     (Array.isArray(list) ? list : []).slice(0, 30).forEach(function (l) {
@@ -3666,6 +3765,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
 
   renderAll();
+  if (damaged) showDamaged();
 })();
 </script>
 </body>
