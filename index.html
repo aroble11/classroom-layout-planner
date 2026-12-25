@@ -413,6 +413,9 @@ button.danger { color: var(--danger); }
 #ra-whiteboard { --kc: var(--board); } #ra-window { --kc: var(--window); } #ra-door { --kc: var(--door); } #ra-closet { --kc: var(--closet); }
 #ra-screen { --kc: var(--oth-s); } #ra-outlet { --kc: var(--dim); } #ra-other { --kc: var(--muted); }
 .railsep { border-top-color: var(--sep); }
+/* Undo and Redo sit at the end of the rail, or just above the status bar when the rail runs past the bottom of
+   the window. --bar-h is the status bar's height, which grows when a message needs two lines. */
+.undobar { position: sticky; bottom: var(--bar-h, 42px); z-index: 4; display: flex; flex-direction: column; gap: 6px; margin: 0 -10px -14px; padding: 0 10px 14px; background: linear-gradient(var(--rail), var(--rail)), var(--bg); }
 /* the plan sheet */
 .canvas { background: var(--canvas); }
 #plan { background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 18px; box-shadow: var(--sheet-shadow); }
@@ -600,8 +603,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       <div class="railsep"></div>
       <span class="lbl">Add to the Wall</span>
       <div id="room-add-btns" class="btns roomadd"></div>
-      <div class="railsep"></div>
-      <div class="btns"><button id="btn-undo" type="button">Undo</button><button id="btn-redo" type="button">Redo</button></div>
+      <div class="undobar">
+        <div class="railsep"></div>
+        <div class="btns"><button id="btn-undo" type="button">Undo</button><button id="btn-redo" type="button">Redo</button></div>
+      </div>
     </aside>
     <section class="canvas" id="canvas" aria-label="Floor plan">
       <svg id="plan" class="arrange" viewBox="-40 -50 700 740" role="img" aria-label="Classroom floor plan you can edit"></svg>
@@ -816,7 +821,6 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     return overlap(a.b, b.b) > 0.02;
   }
   function readLS(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function writeLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } }
   function storageWorks() {
     try { localStorage.setItem('classroom-planner-test', '1'); localStorage.removeItem('classroom-planner-test'); return true; } catch (e) { return false; }
   }
@@ -1032,8 +1036,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
   function roomGeom(r) { return { id: r.id, name: r.name, outline: r.outline, types: r.types, features: r.features, fixtures: r.fixtures, zones: r.zones }; }
 
-  /* The store: { v: 3, active, rooms, deskChair }, where each "room" is a layout. v2 stores held rooms that
-     each had several saved layouts; they are split up by splitRoom. */
+  /* The store: { v: 3, active, rooms, deskChair, gone }, where each "room" is a layout. v2 stores held rooms
+     that each had several saved layouts; they are split up by splitRoom. gone lists the ids of deleted layouts
+     (see "more than one tab"). */
   function loadStore() {
     var raw = readLS(STORE_KEY), st = { v: 3, active: null, rooms: [] };
     function add(r) { if (!st.rooms.some(function (x) { return x.id === r.id; })) st.rooms.push(r); }
@@ -1067,6 +1072,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       r.types.forEach(function (t) { if (/teacher/i.test(t.name) && /desk/i.test(t.name) && t.cls !== 'chr') t.chairs = 1; });
     });
     st.deskChair = 3;
+    st.gone = (raw && Array.isArray(raw.gone) ? raw.gone : []).filter(function (id) {
+      return typeof id === 'string' && !st.rooms.some(function (r) { return r.id === id; });
+    }).slice(-200);
     return st;
   }
 
@@ -1077,20 +1085,133 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   var ssel = null, sUndo = [], sRedo = [], hist = [], histRedo = [], drawing = null, vbLock = null;
   var opts = { snap: true, grid: true, zones: true, gaps: true, align: true, walls: true };
   var warns = [], TOGETHER = 1, WALKWAY = 2;
-  var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true;
+  var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false;
   var drag = null, pendingDelete = null, pendingTypeDelete = false, issueIds = new Set(), issues = [];
 
   function sync() { if (room) room.draft = { name: room.name, items: clean(items), t: Date.now() }; }
-  function saveStore() { sync(); store.active = room.id; writeLS(STORE_KEY, store); }
+  function byId(id) { return store.rooms.filter(function (r) { return r.id === id; })[0] || null; }
+
+  /* ---------- more than one tab ----------
+     Every tab holds all the layouts in memory and saves them all together. So whenever another tab has
+     saved, and always just before saving, a tab takes in what changed there (takeIn). lastText is the saved
+     data as this tab last read or wrote it: a layout that is different in storage now was changed in another
+     tab. store.gone lists deleted layouts, so no tab brings one back by saving its own copy of it. */
+  var lastText = null;
+  try { lastText = localStorage.getItem(STORE_KEY); } catch (e) { /* storage unavailable */ }
+  function writeStore() {
+    var text = JSON.stringify(store);
+    try { localStorage.setItem(STORE_KEY, text); lastText = text; } catch (e) { /* storage unavailable */ }
+  }
+  function saveStore() {
+    var news = takeIn();
+    sync(); store.active = room.id; writeStore();
+    if (news) renderAll();
+  }
+  /* A layout as text, to tell whether two copies are the same: tidied as on loading, without its save time. */
+  function plain(r) { var x = sanitizeRoom(r, true); if (x) x.draft.t = 0; return JSON.stringify(x); }
+  /* Returns true if anything here changed. */
+  function takeIn() {
+    var text = null, theirs = null, old = null, before = {}, there = {}, any = false;
+    try { text = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
+    if (!text || text === lastText) return false;
+    try { theirs = JSON.parse(text); old = JSON.parse(lastText); } catch (e) { return false; }
+    if (!theirs || theirs.v !== 3 || !Array.isArray(theirs.rooms)) return false;
+    lastText = text; sync();
+    (old && old.rooms || []).forEach(function (r) { before[r.id] = r; });
+    theirs.rooms.forEach(function (o) {
+      var b = o && before[o.id], r, mine, now, was, here;
+      if (!o) return;
+      if (b && JSON.stringify(b) === JSON.stringify(o)) { there[o.id] = 1; return; }
+      r = sanitizeRoom(o, true);
+      if (!r) return;
+      there[r.id] = 1; now = plain(r); was = b ? plain(b) : '';
+      if (now === was || store.gone.indexOf(r.id) >= 0) return;
+      mine = byId(r.id);
+      if (!mine) { store.rooms.push(r); any = true; return; }
+      here = plain(mine);
+      if (here === now) return;
+      any = true;
+      if (here === was) {
+        store.rooms[store.rooms.indexOf(mine)] = r;
+        if (mine === room) showLatest(r, 'This layout was changed in another tab. Here is the latest version.');
+        return;
+      }
+      /* Changed in both tabs at the same moment: keep both. */
+      r.id = newId('r'); r.name = r.draft.name = uniqueName(r.name + ' (other tab)'); store.rooms.push(r);
+    });
+    (Array.isArray(theirs.gone) ? theirs.gone : []).forEach(function (id) {
+      var mine = byId(id);
+      if (store.gone.indexOf(id) < 0) store.gone.push(id);
+      if (!mine) return;
+      any = true;
+      /* The only layout left stays, as a new one. */
+      if (store.rooms.length < 2) { mine.id = newId('r'); return; }
+      store.rooms = store.rooms.filter(function (r) { return r !== mine; });
+      if (mine !== room) return;
+      room = null; drawing = null;
+      showLatest(byId(theirs.active) || store.rooms[0], '"' + mine.name + '" was deleted in another tab.');
+    });
+    /* A tab still running an older planner saves without looking first. Put back any layout it dropped. */
+    if (store.rooms.some(function (r) { return before[r.id] && !there[r.id]; })) writeStore();
+    return any;
+  }
+  /* Another tab changed the layout on screen. An outline being drawn carries on. */
+  function showLatest(r, msg) {
+    var d = drawing;
+    loadRoom(r); drawing = d; nameInput.value = r.name;
+    [clearDlg, sugDlg].forEach(function (g) { if (g.open) g.close(); });
+    setStatus(msg);
+  }
+  function catchUp() { if (!drag && takeIn()) renderAll(); }
+
+  /* ---------- undo steps, kept for each layout ----------
+     They are put away (kept, by layout id) while another layout is open, and in sessionStorage through a
+     refresh. Each browser tab has its own, and closing the tab ends them. "now" is the layout as it was when
+     its steps were put away. If it is different when they are brought back, another tab changed it: that
+     becomes one step ('o' in hist), so the older steps still fit. Raise UNDO_V if what a step holds changes. */
+  var UNDO_KEY = 'classroom-planner-undo', UNDO_V = 1, kept = {};
+  function undoNow() { return { now: roomSnap(), hist: hist, histRedo: histRedo, undoStack: undoStack, redoStack: redoStack, sUndo: sUndo, sRedo: sRedo }; }
+  function bringUndo() {
+    var k = kept[room.id] || {}, then = null;
+    function list(a) { return Array.isArray(a) ? a : []; }
+    delete kept[room.id];
+    hist = list(k.hist); histRedo = list(k.histRedo); undoStack = list(k.undoStack); redoStack = list(k.redoStack); sUndo = list(k.sUndo); sRedo = list(k.sRedo);
+    try { then = k.now ? sanitizeRoom(JSON.parse(k.now), true) : null; } catch (e) { hist = []; histRedo = []; }
+    if (!then) return;
+    applyCsv(then);
+    if (plain(then) === plain(room)) return;
+    if (hist[hist.length - 1] === 'o') { histRedo = []; redoStack = []; sRedo = []; } else pushS(k.now, 'o');
+  }
+  function saveUndo() {
+    var all = {}, one = {};
+    function put(rooms) {
+      try { sessionStorage.setItem(UNDO_KEY, JSON.stringify({ v: UNDO_V, uid: uid, active: room.id, rooms: rooms })); return true; } catch (e) { return false; }
+    }
+    Object.keys(kept).forEach(function (id) { if (byId(id)) all[id] = kept[id]; });
+    all[room.id] = one[room.id] = undoNow();
+    /* If they don't all fit, keep the open layout's. If those don't fit either, leave no old ones behind. */
+    if (!put(all) && !put(one)) try { sessionStorage.removeItem(UNDO_KEY); } catch (e) { /* storage is blocked */ }
+  }
+  (function () {
+    var u = null;
+    try { u = JSON.parse(sessionStorage.getItem(UNDO_KEY)); } catch (e) { /* none, or storage is blocked */ }
+    if (!u || u.v !== UNDO_V) return;
+    kept = Object(u.rooms);
+    /* New pieces must not share an id with a piece in an old step. */
+    uid = Math.max(uid, Number(u.uid) || 1);
+    /* A refresh stays on this tab's layout, even if another tab saved last. */
+    if (byId(u.active)) store.active = u.active;
+  })();
+
   function loadRoom(r) {
+    if (room) kept[room.id] = undoNow();
     room = r; useTypes(); items = hydrate(r.draft.items) || [];
-    selected = new Set(); undoStack = []; redoStack = []; ssel = null; sUndo = []; sRedo = []; hist = []; histRedo = []; pendingTypeDelete = false;
+    bringUndo();
+    selected = new Set(); ssel = null; pendingTypeDelete = false;
     drawing = null; vbLock = null; pendingDelete = null; sizeOpen = false;
   }
   function setRoom(id) {
-    sync();
-    var r = store.rooms.filter(function (x) { return x.id === id; })[0] || store.rooms[0];
-    loadRoom(r); store.active = r.id; writeLS(STORE_KEY, store);
+    sync(); loadRoom(byId(id) || store.rooms[0]); saveStore();
     if (nameInput) nameInput.value = room.name;
   }
   function RB() { return bounds(room.outline); }
@@ -1241,9 +1362,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   var $ = function (id) { return document.getElementById(id); };
   var svg = $('plan'), nameInput = $('layout-name'), statusEl = $('status');
   function setStatus(msg) { statusEl.textContent = msg || ''; }
-  loadRoom(store.rooms.filter(function (r) { return r.id === store.active; })[0]);
+  loadRoom(byId(store.active));
   nameInput.value = room.name;
-  writeLS(STORE_KEY, store);
+  writeStore();
   if (items.length) setStatus('Picked up where you left off in this browser.');
 
   /* ---------- drawing the plan ---------- */
@@ -1609,7 +1730,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       var li = document.createElement('li'), b = document.createElement('button');
       if (cls) li.className = cls;
       b.type = 'button'; b.textContent = x.text; b.title = 'Select these pieces';
-      b.addEventListener('click', function () { selected = new Set(x.ids); renderAll(); });
+      b.addEventListener('click', function () { ssel = null; selected = new Set(x.ids); renderAll(); });
       li.appendChild(b); ck.appendChild(li);
     }
     function moreRow(k) { var m = document.createElement('li'); m.className = 'more'; m.textContent = '+' + k + ' more'; ck.appendChild(m); }
@@ -1637,9 +1758,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     $('btn-undo').disabled = !hist.length; $('btn-redo').disabled = !histRedo.length;
   }
   /* A feet-and-inches pair of inputs. */
-  function lenHTML(id, ft) {
-    var q = Math.max(0, Math.round(ft * 48)) / 4, f = Math.floor(q / 12), i = q - f * 12;
-    return '<span class="len"><input type="number" id="' + id + '-ft" min="0" step="1" value="' + f + '" aria-label="feet"> ft <input type="number" id="' + id + '-in" min="0" max="11.75" step="0.25" value="' + i + '" aria-label="inches"> in</span>';
+  function lenHTML(id) {
+    return '<span class="len"><input type="number" id="' + id + '-ft" min="0" step="1" aria-label="feet"> ft <input type="number" id="' + id + '-in" min="0" max="11.75" step="0.25" aria-label="inches"> in</span>';
   }
   /* A length as the feet-and-inches boxes show it, to the nearest quarter inch. */
   function shown(ft) { return r2(Math.max(0, Math.round(ft * 48)) / 48); }
@@ -1647,8 +1767,6 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var f = parseFloat($(id + '-ft').value), i = parseFloat($(id + '-in').value);
     return r2((isFinite(f) ? Math.max(0, f) : 0) + (isFinite(i) ? Math.max(0, i) : 0) / 12);
   }
-  function onChange(id, fn) { var el = $(id); if (el) el.addEventListener('change', fn); }
-  function onClick(id, fn) { var el = $(id); if (el) el.addEventListener('click', fn); }
   function selObj() {
     if (!ssel) return null;
     if (ssel.k === 'wall') return edges(room.outline)[Number(ssel.id)] || null;
@@ -1660,26 +1778,33 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     ORDER.forEach(function (t) { counts[t] = 0; spare[t] = 0; });
     items.forEach(function (it) { if (isSpare(box(it))) spare[it.t]++; else counts[it.t]++; });
     /* The rail: one row per furniture type. The name and the + add one, the − removes one, and the
-       number between them is how many are in the room. */
-    ab.innerHTML = '';
-    ORDER.forEach(function (t) {
-      var T = TYPES[t], total = counts[t] + spare[t];
-      var row = document.createElement('div'), add = document.createElement('button'), minus = document.createElement('button'), ct = document.createElement('span'), plus = document.createElement('button');
+       number between them is how many are in the room. The rows are made again only when the list changes:
+       a click on + first finishes a size being typed, and must still find its own button afterwards. */
+    if (ab.getAttribute('data-key') !== JSON.stringify(ORDER)) {
+      ab.innerHTML = ''; ab.setAttribute('data-key', JSON.stringify(ORDER));
+      ORDER.forEach(function (t) {
+        var row = document.createElement('div'), add = document.createElement('button'), minus = document.createElement('button'), ct = document.createElement('span'), plus = document.createElement('button');
+        row.className = 'frow';
+        add.type = 'button'; add.id = 'add-' + t; add.className = 'fname';
+        add.innerHTML = '<span aria-hidden="true"></span><span class="nm"></span>';
+        minus.type = 'button'; minus.id = 'rem-' + t; minus.className = 'step'; minus.textContent = '−'; minus.title = 'Remove one';
+        ct.className = 'ct';
+        plus.type = 'button'; plus.className = 'step'; plus.textContent = '+'; plus.title = 'Add one';
+        add.addEventListener('click', function () { addItem(t); });
+        plus.addEventListener('click', function () { addItem(t); });
+        minus.addEventListener('click', function () { removeItem(t); });
+        row.appendChild(add); row.appendChild(minus); row.appendChild(ct); row.appendChild(plus);
+        ab.appendChild(row);
+      });
+    }
+    ORDER.forEach(function (t, i) {
+      var T = TYPES[t], c = ab.children[i].children, add = c[0], minus = c[1], ct = c[2], plus = c[3];
       var tip = (T.chairs ? 'Adds this with ' + (T.chairs === 1 ? 'a chair' : T.chairs + ' chairs') + '. ' : '') + counts[t] + ' in the room' + (spare[t] ? ', ' + spare[t] + ' spare' : '');
-      row.className = 'frow';
-      add.type = 'button'; add.id = 'add-' + t; add.className = 'fname'; add.title = tip;
-      add.innerHTML = '<span class="swatch ' + GROUPS[T.cls].sw + '" aria-hidden="true"></span><span class="nm">' + esc(T.name) + '</span>';
-      add.setAttribute('aria-label', 'Add ' + T.name);
-      minus.type = 'button'; minus.id = 'rem-' + t; minus.className = 'step'; minus.textContent = '−'; minus.title = 'Remove one';
-      minus.setAttribute('aria-label', 'Remove one ' + T.name); minus.disabled = !total;
-      ct.className = 'ct'; ct.textContent = counts[t]; ct.title = tip;
-      plus.type = 'button'; plus.className = 'step'; plus.textContent = '+'; plus.title = 'Add one';
+      add.title = tip; add.setAttribute('aria-label', 'Add ' + T.name);
+      add.children[0].className = 'swatch ' + GROUPS[T.cls].sw; add.children[1].textContent = T.name;
+      minus.setAttribute('aria-label', 'Remove one ' + T.name); minus.disabled = !(counts[t] + spare[t]);
+      ct.textContent = counts[t]; ct.title = tip;
       plus.setAttribute('aria-label', 'Add one ' + T.name);
-      add.addEventListener('click', function () { addItem(t); });
-      plus.addEventListener('click', function () { addItem(t); });
-      minus.addEventListener('click', function () { removeItem(t); });
-      row.appendChild(add); row.appendChild(minus); row.appendChild(ct); row.appendChild(plus);
-      ab.appendChild(row);
     });
     pick.innerHTML = store.rooms.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === room.id ? ' selected' : '') + '>' + esc(r.name) + '</option>'; }).join('') +
       '<option value="+new">+ New layout…</option><option value="+dup">Duplicate this layout</option>' +
@@ -1733,6 +1858,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var st = sizeTarget();
     $('btn-size').disabled = !st;
     $('btn-size').title = st ? 'Change the name, size, color or chairs' : 'Select pieces of one kind to edit them';
+    if (held) return;
     var r = svg.getBoundingClientRect(), c = $('canvas').getBoundingClientRect(), vb = viewBox();
     var sc = Math.min(r.width / vb.w, r.height / vb.h);
     var ox = r.left - c.left + (r.width - vb.w * sc) / 2, oy = r.top - c.top + (r.height - vb.h * sc) / 2;
@@ -1767,14 +1893,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     $('btn-size').setAttribute('aria-pressed', sizeOpen ? 'true' : 'false');
     if (!o && !fz) { bx.hidden = true; bx.removeAttribute('data-key'); return; }
     var k = fz ? 'furn' : ssel.k, key = fz ? fz.key : k + ':' + ssel.id, rows, b, line = false, inw = 1;
-    function opts(map, cur) { return Object.keys(map).map(function (x) { return '<option value="' + x + '"' + (x === cur ? ' selected' : '') + '>' + esc(typeof map[x] === 'string' ? map[x] : map[x].name) + '</option>'; }).join(''); }
     if (fz) {
       var T = fz.T, rot = fz.list[0].r % 2, n = fz.list.length;
       fz.list.forEach(function (it) { var x = box(it); b = b ? { x1: Math.min(b.x1, x.x1), y1: Math.min(b.y1, x.y1), x2: Math.max(b.x2, x.x2), y2: Math.max(b.y2, x.y2) } : x; });
       rows = [['head', 'Furniture' + (n > 1 ? ' · ' + n + ' pieces' : '')], ['text', 'Name', 'sb-name', T.name]];
       rows = rows.concat(T.shape === 'round' ? [['len', 'Across', 'sb-w', T.w]] : [['len', 'Width', 'sb-w', rot ? T.h : T.w], ['len', 'Depth', 'sb-h', rot ? T.w : T.h]]);
       rows.push(['check', 'Resize every ' + T.name, 'sb-all', sizeAll]);
-      rows.push(['select', 'Color', 'sb-cls', opts(GROUPS, T.cls)], ['select', 'Shape', 'sb-shape', opts(SHAPES, T.shape)]);
+      rows.push(['select', 'Color', 'sb-cls', T.cls, GROUPS], ['select', 'Shape', 'sb-shape', T.shape, SHAPES]);
       if (T.cls !== 'chr') rows.push(['num', 'Chairs with each', 'sb-chairs', T.chairs]);
       rows.push(['button', pendingTypeDelete ? 'Confirm: remove ' + T.name : 'Remove from the list', 'sb-tdel']);
     } else if (k === 'wall') {
@@ -1799,31 +1924,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       b = o;
       rows = [['head', 'Clear zone'], ['len', 'Width', 'sb-w', o.x2 - o.x1], ['len', 'Depth', 'sb-h', o.y2 - o.y1], ['button', 'Delete', 'sb-del']];
     }
-    var focusIn = bx.contains(document.activeElement);
-    if (bx.getAttribute('data-key') === key && focusIn) {
-      /* Keep the box while someone is typing in it; just refresh the other numbers. */
-      rows.forEach(function (r) {
-        if (r[0] !== 'len') return;
-        var q = Math.max(0, Math.round(r[3] * 48)) / 4, f = Math.floor(q / 12), ft = $(r[2] + '-ft'), inch = $(r[2] + '-in');
-        if (ft && ft !== document.activeElement) ft.value = f;
-        if (inch && inch !== document.activeElement) inch.value = q - f * 12;
-      });
-    } else {
-      bx.innerHTML = rows.map(function (r) {
-        var t = r[0];
-        if (t === 'head') return '<strong>' + esc(r[1]) + '</strong>';
-        if (t === 'len') return '<div class="sbrow"><span class="sbk">' + esc(r[1]) + '</span>' + lenHTML(r[2], r[3]) + '</div>';
-        if (t === 'text') return '<label class="sbrow"><span class="sbk">' + esc(r[1]) + '</span><input type="text" id="' + r[2] + '" maxlength="40" autocomplete="off" value="' + esc(r[3]) + '"></label>';
-        if (t === 'select') return '<label class="sbrow"><span class="sbk">' + esc(r[1]) + '</span><select id="' + r[2] + '">' + r[3] + '</select></label>';
-        if (t === 'num') return '<label class="sbrow"><span class="sbk">' + esc(r[1]) + '</span><input type="number" class="sbnum" id="' + r[2] + '" min="0" max="8" step="1" value="' + r[3] + '"></label>';
-        if (t === 'check') return '<label class="sbcheck"><input type="checkbox" id="' + r[2] + '"' + (r[3] ? ' checked' : '') + '> ' + esc(r[1]) + '</label>';
-        return '<button type="button" class="' + (r[3] === 'plain' ? '' : 'danger ') + 'sbbtn' + (r[2] === 'sb-tdel' && pendingTypeDelete ? ' confirm' : '') + '" id="' + r[2] + '">' + esc(r[1]) + '</button>';
-      }).join('');
-      bx.setAttribute('data-key', key);
-      bx.querySelectorAll('.len input').forEach(function (inp) { inp.addEventListener('change', applySizeBox); });
-      bindBox();
-    }
+    fillBox(bx, key, rows);
     bx.hidden = false;
+    if (held) return;
     var s = screenBox(b), bw = bx.offsetWidth, bh = bx.offsetHeight, x, y;
     if (line) {
       /* Beside an up-and-down wall, on the inside of the room. */
@@ -1837,44 +1940,93 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     bx.style.left = Math.round(clamp(x, 4, Math.max(4, s.cw - bw - 4))) + 'px';
     bx.style.top = Math.round(clamp(y, 4, Math.max(4, s.ch - bh - 4))) + 'px';
   }
-  /* Rebuild the Edit box from scratch after a change that alters which rows it has. */
-  function rebuildBox() { $('sizebox').removeAttribute('data-key'); changed(); }
-  function bindBox() {
-    var fz = ssel ? null : sizeTarget(), T = fz && fz.T, o = ssel ? selObj() : null;
-    onChange('sb-name', function () {
-      var v = $('sb-name').value.trim().slice(0, 40);
-      if (T) { if (!v) return; sCommit(); T.name = v; rebuildBox(); return; }
-      if (!o) return;
-      sCommit();
-      if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
-      changed();
+  /* Puts the rows in the box. While it is open for the same thing, a row that is already there is updated,
+     not made again. So the box being typed in, or the one Tab or a click is about to move to, stays put. */
+  function fillBox(bx, key, rows) {
+    var ids = rows.map(function (r) { return r[2] || 'head'; }), had = {}, prev = null;
+    if (bx.getAttribute('data-key') !== key) { bx.innerHTML = ''; bx.setAttribute('data-key', key); }
+    Array.prototype.slice.call(bx.children).forEach(function (el) {
+      var id = el.getAttribute('data-row');
+      if (ids.indexOf(id) < 0) bx.removeChild(el); else had[id] = el;
     });
-    onChange('sb-all', function () { sizeAll = $('sb-all').checked; });
-    onChange('sb-cls', function () { var v = $('sb-cls').value; sCommit(); T.cls = v; T.chairs = chairsFor(v, T.w, T.h, null, T.shape); useTypes(); rebuildBox(); });
-    onChange('sb-shape', function () { sCommit(); T.shape = $('sb-shape').value; if (T.shape === 'round') T.h = T.w; T.chairs = chairsFor(T.cls, T.w, T.h, null, T.shape); rebuildBox(); });
-    onChange('sb-chairs', function () {
-      var n = Math.round(Number($('sb-chairs').value));
+    rows.forEach(function (r, i) {
+      var el = had[ids[i]], d;
+      if (!el) { d = document.createElement('div'); d.innerHTML = rowHTML(r[0], r[2]); el = d.firstChild; el.setAttribute('data-row', ids[i]); }
+      if (el.parentNode !== bx || el.previousSibling !== prev) bx.insertBefore(el, prev ? prev.nextSibling : bx.firstChild);
+      prev = el; setRow(el, r);
+    });
+  }
+  /* An empty row; setRow gives it its label and value. */
+  function rowHTML(t, id) {
+    var lab = '<span class="sbk"></span>';
+    if (t === 'head') return '<strong></strong>';
+    if (t === 'len') return '<div class="sbrow">' + lab + lenHTML(id) + '</div>';
+    if (t === 'text') return '<label class="sbrow">' + lab + '<input type="text" id="' + id + '" maxlength="40" autocomplete="off"></label>';
+    if (t === 'select') return '<label class="sbrow">' + lab + '<select id="' + id + '"></select></label>';
+    if (t === 'num') return '<label class="sbrow">' + lab + '<input type="number" class="sbnum" id="' + id + '" min="0" max="8" step="1"></label>';
+    if (t === 'check') return '<label class="sbcheck"><input type="checkbox" id="' + id + '"> <span></span></label>';
+    return '<button type="button" id="' + id + '"></button>';
+  }
+  function setRow(el, r) {
+    var t = r[0], id = r[2], q, f;
+    /* A number or name still being typed is left alone until it is finished with. */
+    function put(x, v) { if (x !== typing && x.value !== String(v)) x.value = v; }
+    if (t === 'head') { el.textContent = r[1]; return; }
+    if (t === 'button') { el.textContent = r[1]; el.className = (r[3] === 'plain' ? '' : 'danger ') + 'sbbtn' + (id === 'sb-tdel' && pendingTypeDelete ? ' confirm' : ''); return; }
+    el.querySelector('span').textContent = r[1];
+    if (t === 'len') { q = Math.max(0, Math.round(r[3] * 48)) / 4; f = Math.floor(q / 12); put($(id + '-ft'), f); put($(id + '-in'), q - f * 12); return; }
+    if (t === 'check') { $(id).checked = !!r[3]; return; }
+    if (t === 'select' && !$(id).options.length) $(id).innerHTML = Object.keys(r[4]).map(function (x) { return '<option value="' + x + '">' + esc(typeof r[4][x] === 'string' ? r[4][x] : r[4][x].name) + '</option>'; }).join('');
+    put($(id), r[3]);
+  }
+  /* What the box was opened for: { T: a furniture type } or { o: a wall, board, door, window, fixture or
+     clear zone }. Null if something else has been selected since, so nothing typed can go to the wrong thing. */
+  function boxFor() {
+    var fz = ssel ? null : sizeTarget(), key = fz ? fz.key : ssel ? ssel.k + ':' + ssel.id : null;
+    if (key === null || $('sizebox').getAttribute('data-key') !== key) return null;
+    return { T: fz ? fz.T : null, o: ssel ? selObj() : null };
+  }
+  function boxChange(e) {
+    var w = boxFor(), T = w && w.T, o = w && w.o, el = e.target, id = el.id, v = el.value;
+    typing = null;
+    if (el.tagName === 'SELECT') held = false;
+    if (!T && !o) return;
+    if (/-(ft|in)$/.test(id)) applySizeBox();
+    else if (id === 'sb-name') {
+      v = v.trim().slice(0, 40);
+      if (T && !v) return;
+      sCommit();
+      if (T) T.name = v; else if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
+      changed();
+    } else if (id === 'sb-all') sizeAll = el.checked;
+    else if (id === 'sb-cls') { sCommit(); T.cls = v; T.chairs = chairsFor(v, T.w, T.h, null, T.shape); useTypes(); changed(); }
+    else if (id === 'sb-shape') { sCommit(); T.shape = v; if (v === 'round') T.h = T.w; T.chairs = chairsFor(T.cls, T.w, T.h, null, T.shape); changed(); }
+    else if (id === 'sb-chairs') {
+      var n = Math.round(Number(v));
       if (!isFinite(n) || n < 0 || n > 8) { setStatus('Enter a number of chairs from 0 to 8.'); return; }
       sCommit(); T.chairs = n; changed();
       setStatus('Each new ' + T.name + ' now comes with ' + (n === 0 ? 'no chairs' : n === 1 ? 'one chair' : n + ' chairs') + '. Pieces already in the room are unchanged.');
-    });
-    onClick('sb-tdel', function () { deleteType(T); });
-    onChange('sb-under', function () { sCommit(); o.under = $('sb-under').checked; changed(); });
-    onChange('sb-keep', function () {
+    } else if (id === 'sb-under') { sCommit(); o.under = el.checked; changed(); }
+    else if (id === 'sb-keep') {
       sCommit();
-      if ($('sb-keep').checked) { room.zones.push({ id: newId('z'), label: 'Keep clear', x1: 0, y1: 0, x2: 0, y2: 0, door: o.id, auto: false, depth: 3, pre: 0, post: 0 }); refreshZones(); }
+      if (el.checked) { room.zones.push({ id: newId('z'), label: 'Keep clear', x1: 0, y1: 0, x2: 0, y2: 0, door: o.id, auto: false, depth: 3, pre: 0, post: 0 }); refreshZones(); }
       else room.zones = room.zones.filter(function (z) { return z.door !== o.id; });
-      rebuildBox();
-    });
-    onClick('sb-del', deleteSetupSel);
-    if (ssel && ssel.k === 'wall') cutEnds(Number(ssel.id)).forEach(function (c) { onClick('sb-cut' + c.end, function () { cutCorner(c); }); });
+      changed();
+    }
+  }
+  function boxClick(e) {
+    var b = e.target.closest ? e.target.closest('button') : null, w = b && boxFor();
+    if (!w) return;
+    if (b.id === 'sb-tdel') deleteType(w.T);
+    else if (b.id === 'sb-del') deleteSetupSel();
+    else if (b.id.indexOf('sb-cut') === 0) cutEnds(Number(ssel.id)).filter(function (c) { return b.id === 'sb-cut' + c.end; }).forEach(cutCorner);
   }
   /* Removes a furniture type from the room's list, and every piece of it, after a second click. */
   function deleteType(T) {
     if (room.types.length < 2) { setStatus('A room needs at least one kind of furniture.'); return; }
     var used = 0; eachStoredItem(function (it) { if (it.t === T.id) used++; });
     if (!pendingTypeDelete) {
-      pendingTypeDelete = true; rebuildBox();
+      pendingTypeDelete = true; renderAll();
       setStatus('This removes "' + T.name + '" from this layout\'s furniture list' + (used ? ', with ' + used + (used === 1 ? ' piece' : ' pieces') : '') + '. Click again to confirm.');
       return;
     }
@@ -1949,9 +2101,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function find(id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i]; return null; }
   function snapshot() { return JSON.stringify(items); }
   /* One history for everything. Furniture moves keep a copy of the furniture ('f'); changes to the
-     room keep a copy of the whole room ('s'). hist says which kind each step was, newest last. */
-  function mark(k) { hist.push(k); if (hist.length > 180) hist.shift(); histRedo = []; redoStack = []; sRedo = []; }
-  function pushF(before) { undoStack.push(before); if (undoStack.length > 120) undoStack.shift(); mark('f'); }
+     room keep a copy of the whole room ('s', or 'o' for a change made in another tab). hist says which kind
+     each step was, newest last. Past 120 furniture steps or 60 room steps the oldest go, in order whatever
+     their kind, so hist always matches the copies. */
+  function mark(k) {
+    hist.push(k); histRedo = []; redoStack = []; sRedo = [];
+    while (hist.length && (undoStack.length > 120 || sUndo.length > 60)) { if (hist.shift() === 'f') undoStack.shift(); else sUndo.shift(); }
+  }
+  function pushF(before) { undoStack.push(before); mark('f'); }
   function commit() { pushF(snapshot()); }
   function changed() { saveStore(); renderAll(); }
   function restore(json) {
@@ -1962,14 +2119,15 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function undo() {
     var k = hist.pop();
     if (k === 'f' && undoStack.length) { redoStack.push(snapshot()); restore(undoStack.pop()); }
-    else if (k === 's' && sUndo.length) { sRedo.push(roomSnap()); sRestore(sUndo.pop()); }
+    else if (k && k !== 'f' && sUndo.length) { sRedo.push(roomSnap()); sRestore(sUndo.pop()); }
     else return;
     histRedo.push(k); changed();
+    if (k === 'o') setStatus('Undo took back what was changed in another tab. Redo brings it back.');
   }
   function redo() {
     var k = histRedo.pop();
     if (k === 'f' && redoStack.length) { undoStack.push(snapshot()); restore(redoStack.pop()); }
-    else if (k === 's' && sRedo.length) { sUndo.push(roomSnap()); sRestore(sRedo.pop()); }
+    else if (k && k !== 'f' && sRedo.length) { sUndo.push(roomSnap()); sRestore(sRedo.pop()); }
     else return;
     hist.push(k); changed();
   }
@@ -1989,7 +2147,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       var chair = mk(ch, r2(it.x + sp.x - cw / 2), r2(it.y + sp.y - chh / 2), sp.r);
       items.push(chair); sel.push(chair.id);
     });
-    selected = new Set(sel); changed();
+    /* Any wall, door or board selected before is let go, or Delete and the arrow keys would still act on it. */
+    ssel = null; selected = new Set(sel); changed();
     if (ch) setStatus('Added a ' + T.name + ' with ' + (nc === 1 ? 'a chair' : nc + ' chairs') + '. They are separate pieces: click one to move it on its own.');
   }
   /* Where a table's chairs go, as chair centers relative to the table's top-left corner, each with
@@ -2067,10 +2226,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
 
   /* ---------- changing the room ---------- */
   function roomSnap() { sync(); return JSON.stringify(room); }
-  function pushS(before) { sUndo.push(before); if (sUndo.length > 60) sUndo.shift(); mark('s'); }
+  function pushS(before, kind) { sUndo.push(before); mark(kind || 's'); }
   function sCommit() { pushS(roomSnap()); }
   function sRestore(json) {
     var r = JSON.parse(json), i = store.rooms.indexOf(room);
+    r.id = room.id;
+    /* A step from before a refresh may be older than furniture since added to furniture.csv. */
+    applyCsv(r);
     store.rooms[i] = r; room = r; useTypes(); items = hydrate(r.draft.items) || [];
     ssel = null; selected = new Set();
   }
@@ -2300,6 +2462,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (store.rooms.length < 2) { renderChrome(); setStatus('This is the only layout, so it cannot be deleted.'); return; }
     if (!window.confirm('Delete the layout "' + room.name + '"? This cannot be undone.')) { renderChrome(); return; }
     var gone = room.name, at = store.rooms.indexOf(room);
+    store.gone.push(room.id);
     store.rooms = store.rooms.filter(function (r) { return r !== room; });
     room = null; loadRoom(store.rooms[Math.max(0, at - 1)]); nameInput.value = room.name; saveStore(); resetView();
     setStatus('Deleted "' + gone + '".');
@@ -2896,6 +3059,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
 
   /* ---------- pointer ---------- */
+  /* Finishes with whatever box the cursor is in. A size typed there goes to the thing it was typed for, not
+     to the one being clicked, and the keys then work on the plan, not on Layout name or the Layout menu. */
+  function leaveField() { var a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }
   function toFt(e) {
     var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
     var m = svg.getScreenCTM(); if (!m) return { x: 0, y: 0 };
@@ -2989,6 +3155,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
   svg.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var walls = room.outline.length;
+    leaveField();
     var p = toFt(e);
     e.preventDefault();
     if (drawing) {
@@ -3004,17 +3172,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var g = e.target.closest ? e.target.closest('.it') : null;
     /* Not on furniture: walls, boards, doors, windows, fixtures and clear zones can be selected and dragged. */
     var rk = !g && e.target.closest ? e.target.closest('[data-k]') : null;
+    /* Walls go by number, and a wall length typed just before can join two walls into one. */
+    if (rk && rk.getAttribute('data-k') === 'wall' && room.outline.length !== walls) rk = null;
     if (rk) { selected = new Set(); sizeOpen = false; setupDown(e, p); return; }
     if (g) {
       ssel = null;
-      var id = g.getAttribute('data-id');
+      var id = g.getAttribute('data-id'), one = null;
       if (e.shiftKey || e.metaKey || e.ctrlKey) {
         if (selected.has(id)) { selected.delete(id); drag = null; renderAll(); return; }
         selected.add(id);
       } else if (!selected.has(id)) { selected = new Set([id]); }
+      /* One of several selected pieces: a drag moves them all, a click picks out this one (endDrag). */
+      else if (selected.size > 1) one = id;
       var orig = new Map();
       selected.forEach(function (sid) { var it = find(sid); if (it) orig.set(sid, { x: it.x, y: it.y }); });
-      drag = { kind: 'move', start: p, orig: orig, before: snapshot(), moved: false, align: alignStart(), guides: [] };
+      drag = { kind: 'move', start: p, sx: e.clientX, sy: e.clientY, far: false, one: one, orig: orig, before: snapshot(), moved: false, align: alignStart(), guides: [] };
     } else {
       drag = { kind: 'box', start: p, cur: p, base: (e.shiftKey ? new Set(selected) : new Set()) };
       if (!e.shiftKey) selected.clear();
@@ -3028,6 +3200,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (!drag) return;
     if (roomDrag(drag)) { setupMove(p); return; }
     if (drag.kind === 'move') {
+      /* A few pixels of wobble during a click isn't a drag. */
+      if (!drag.far && Math.abs(e.clientX - drag.sx) < 4 && Math.abs(e.clientY - drag.sy) < 4) return;
+      drag.far = true;
       var dx = p.x - drag.start.x, dy = p.y - drag.start.y;
       if (opts.snap) { dx = snap(dx); dy = snap(dy); }
       drag.guides = [];
@@ -3050,7 +3225,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (roomDrag(drag)) { setupEnd(); return; }
     if (drag.kind === 'move' && drag.moved) {
       pushF(drag.before); saveStore();
-    }
+    } else if (drag.kind === 'move' && drag.one) selected = new Set([drag.one]);
     drag = null; renderAll();
   }
   svg.addEventListener('pointerup', endDrag);
@@ -3064,6 +3239,20 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var st = sizeTarget(); if (!st) return;
     sizeOpen = !(sizeOpen && sizeFor === st.key); sizeFor = st.key; sizeAll = true; pendingTypeDelete = false; renderAll();
     if (sizeOpen && $('sb-w-ft')) $('sb-w-ft').focus();
+  });
+  $('sizebox').addEventListener('input', function (e) { typing = e.target; });
+  $('sizebox').addEventListener('change', boxChange);
+  $('sizebox').addEventListener('focusout', function () { typing = null; });
+  $('sizebox').addEventListener('click', boxClick);
+  /* The Edit box and the small bar above a piece stay where they are while the mouse button is down on them.
+     That click may first finish a size being typed, which would move them, and the click would miss. A key or
+     a click elsewhere lets go too, because an open drop-down list can swallow the button coming up. */
+  ['sizebox', 'selbar'].forEach(function (id) { $(id).addEventListener('mousedown', function () { held = true; }); });
+  ['mouseup', 'pointerdown', 'keydown'].forEach(function (t) {
+    window.addEventListener(t, function () {
+      if (!held) return;
+      held = false; setTimeout(function () { placeSelBar(); renderSizeBox(); }, 0);
+    }, true);
   });
   /* New furniture: a name and a color. It starts at a standard size, with the Edit box open. */
   function openNewForm(show) {
@@ -3125,6 +3314,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-checks').addEventListener('click', function () { panelOpen = !panelOpen; renderAll(); });
   $('btn-panel-close').addEventListener('click', function () { panelOpen = false; renderAll(); });
   window.addEventListener('resize', function () { fitPlan(); placeSelBar(); renderSizeBox(); });
+  /* Undo and Redo sit just above the status bar, however tall it is (see .undobar). Rounded down, so that the
+     list never shows through a hairline gap between them. */
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    document.documentElement.style.setProperty('--bar-h', Math.floor(document.querySelector('.statusbar').getBoundingClientRect().height) + 'px');
+  }).observe(document.querySelector('.statusbar'));
   $('btn-draw').addEventListener('click', startDraw);
   $('btn-draw-finish').addEventListener('click', finishDraw);
   $('btn-draw-back').addEventListener('click', function () { if (drawing && drawing.pts.length) { drawing.pts.pop(); drawing.cur = null; renderAll(); } });
@@ -3241,6 +3435,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     saveStore(); renderChrome();
     setStatus('Saved "' + nm + '" in this browser. Changes also save on their own as you work.');
   });
+  /* Keep up with other tabs, and keep the undo steps through a refresh. */
+  window.addEventListener('storage', function (e) { if (e.key === STORE_KEY) catchUp(); });
+  window.addEventListener('focus', catchUp);
+  window.addEventListener('pageshow', catchUp);
+  window.addEventListener('pagehide', saveUndo);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) saveUndo(); else catchUp(); });
 
   /* ---------- download and upload ----------
      Download makes a PNG picture of the layout and stores the room and layout data inside the
@@ -3458,7 +3658,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     fetch('furniture.csv', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; })
       .then(function (t) {
         CSV_LIST = parseStarter(t);
-        var any = false;
+        var any = takeIn();
         store.rooms.forEach(function (r) { if (applyCsv(r)) any = true; });
         if (any) { useTypes(); renderAll(); }
         saveStore();
