@@ -500,6 +500,7 @@ button.danger { color: var(--danger); }
 .sg-row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .sg-row .nm { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sg-row input { width: 72px; box-sizing: border-box; }
+#dlg-sug input:disabled, #dlg-sug select:disabled { opacity: 0.45; }
 .sg-front { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
 .sg-front span { font-size: 12.5px; color: var(--muted); }
 .sg-door { font-size: 13.5px; }
@@ -657,7 +658,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     </aside>
   </main>
   <footer class="statusbar">
-    <span id="seats" class="strong"></span>
+    <span id="seats" class="strong" title="Chairs in the room. The teacher's chair isn't counted."></span>
     <button id="btn-checks" type="button" class="chk" title="Show the checks"></button>
     <button id="btn-unsaved" type="button" class="chk bad" title="Try to save again" hidden>Not saved</button>
     <span id="status" aria-live="polite"></span>
@@ -673,7 +674,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   'use strict';
   /* Units are feet. S is pixels per foot. The room is a right-angled polygon whose
      smallest x and y are 0. Furniture below the room, in the gray strip, is "spare". */
-  var S = 20, E = 0.01, SNAP = 0.25, SPARE_GAP = 0.73, PARK_TOP = 2.08, PARK_H = 5.5, PARK_H_EMPTY = 2;
+  var S = 20, E = 0.01, SNAP = 0.25, SPARE_GAP = 0.73, PARK_TOP = 2.08, PARK_H = 5.5, PARK_H_EMPTY = 2, TOGETHER = 1, WALKWAY = 2;
   /* Furniture types belong to a room. TYPES and ORDER always describe the active room's list.
      A type is { id, name, shape, w, h, cls, owned, chairs }: cls is the color group, owned is how
      many the room has (no longer shown; null for no limit), chairs is how many chairs adding one
@@ -994,16 +995,18 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     r.draft = { name: r.name, t: 0, items: starterItems(r.types) };
     return r;
   }
-  /* The starter room's two desks, each with its chairs where adding the desk would put them. Worked out from the
-     furniture list, so that they still fit together when furniture.csv has other sizes. */
+  /* The starter room's two desks, each with its chairs. The student desk's are where adding the desk would put them.
+     The teacher desk is turned half way round, so that the teacher sits between it and the front wall and sees the
+     class. Worked out from the furniture list, so that they still fit together, with a walkway behind the teacher,
+     when furniture.csv has other sizes. */
   function starterItems(types) {
-    var m = typeMap(types), out = [];
-    if (!m.desk || !m.single || !m.chair) return out;
-    [['desk', 13, 3], ['single', 14, 14]].forEach(function (d) {
-      out.push({ t: d[0], x: d[1], y: d[2], r: 0 });
-      out = out.concat(chairsAt(m[d[0]], m.chair, d[1], d[2]));
-    });
-    return out;
+    var m = typeMap(types), T = m.desk, C = m.chair;
+    if (!T || !m.single || !C) return [];
+    var x = 13, y = Math.ceil((WALKWAY + C.h + 0.25) / SNAP) * SNAP;
+    return [{ t: 'desk', x: x, y: y, r: 2 }].concat(chairsAt(T, C, x, y).map(function (c) {
+      var side = c.r % 2;
+      return { t: c.t, x: r2(2 * x + T.w - c.x - (side ? C.h : C.w)), y: r2(2 * y + T.h - c.y - (side ? C.w : C.h)), r: (c.r + 2) % 4 };
+    }), [{ t: 'single', x: 14, y: 14, r: 0 }], chairsAt(m.single, C, 14, 14));
   }
   function hydrate(arr, map) {
     if (!Array.isArray(arr)) return null;
@@ -1174,7 +1177,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   var selected = new Set(), undoStack = [], redoStack = [];
   var ssel = null, sUndo = [], sRedo = [], hist = [], histRedo = [], drawing = null, vbLock = null;
   var opts = { snap: true, grid: true, zones: true, gaps: true, align: true, walls: true };
-  var warns = [], TOGETHER = 1, WALKWAY = 2;
+  var warns = [];
   var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false;
   var drag = null, pendingDelete = null, pendingTypeDelete = false, issueIds = new Set(), issues = [];
 
@@ -1516,13 +1519,18 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* ---------- drawing the plan ---------- */
   function P(v) { return r2(v * S); }
   function pts(arr) { return arr.map(function (p) { return P(p[0]) + ',' + P(p[1]); }).join(' '); }
+  function parked() { return items.some(function (it) { return isSpare(box(it)); }); }
   /* The spare strip is drawn short while nothing is in it, so the room gets more of the screen. */
-  function parkH() { return items.some(function (it) { return isSpare(box(it)); }) ? PARK_H : PARK_H_EMPTY; }
-  function viewBox() {
+  function parkH() { return parked() ? PARK_H : PARK_H_EMPTY; }
+  /* The part of the drawing that shows. paper: when printed or downloaded, an empty spare strip is left out. A piece
+     that hangs over the back wall still shows in full. */
+  function viewBox(paper) {
     if (drawing) return { x: -40, y: -40, w: drawing.gw * S + 70, h: drawing.gh * S + 70 };
-    var B = RB();
-    return { x: P(B.minX) - 40, y: P(B.minY) - 50, w: Math.max(B.maxX - B.minX, 20) * S + 140, h: (B.maxY - B.minY + PARK_TOP + parkH() + 0.6) * S + 50 };
+    var B = RB(), below = PARK_TOP + parkH() + 0.6;
+    if (paper && !parked()) below = items.reduce(function (most, it) { return Math.max(most, box(it).y2 - B.maxY + 0.6); }, 2);
+    return { x: P(B.minX) - 40, y: P(B.minY) - 50, w: Math.max(B.maxX - B.minX, 20) * S + 140, h: (B.maxY - B.minY + below) * S + 50 };
   }
+  function showPart(vb) { svg.setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].join(' ')); }
   function rectAttrs(b) { return 'x="' + P(b.x1) + '" y="' + P(b.y1) + '" width="' + P(b.x2 - b.x1) + '" height="' + P(b.y2 - b.y1) + '"'; }
   function lineAttrs(x1, y1, x2, y2) { return 'x1="' + P(x1) + '" y1="' + P(y1) + '" x2="' + P(x2) + '" y2="' + P(y2) + '"'; }
   function kidneyPath(w, h) {
@@ -1586,9 +1594,32 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var ini = words.length > 1 ? words.map(function (x) { return x.charAt(0); }).join('').slice(0, 3).toUpperCase() : name.slice(0, 2);
     return ok([ini]);
   }
+  /* Text in the middle of a box, up and down in a tall one. */
+  function isTall(b) { return (b.y2 - b.y1) > (b.x2 - b.x1) * 1.2; }
   function centeredText(cls, b, label) {
-    var cx = P((b.x1 + b.x2) / 2), cy = P((b.y1 + b.y2) / 2), vert = (b.y2 - b.y1) > (b.x2 - b.x1) * 1.2;
+    var cx = P((b.x1 + b.x2) / 2), cy = P((b.y1 + b.y2) / 2), vert = isTall(b);
     return '<text class="' + cls + '" x="' + cx + '" y="' + cy + '" text-anchor="middle" dominant-baseline="central"' + (vert ? ' transform="rotate(-90 ' + cx + ' ' + cy + ')"' : '') + '>' + esc(label) + '</text>';
+  }
+  /* About where that text is, with a little space around it, in the drawing's units. */
+  function textArea(b, label) {
+    var cx = P((b.x1 + b.x2) / 2), cy = P((b.y1 + b.y2) / 2), l = label.length * 2.75 + 2, w = isTall(b) ? 9 : l, h = isTall(b) ? l : 9;
+    return { x1: cx - w, y1: cy - h, x2: cx + w, y2: cy + h };
+  }
+  /* Where along a wall its length goes: in the middle, or as near to it as it can be without covering any of the areas
+     in taken (names and other lengths). Where that can't be, the place that covers the least. len is how long it is,
+     c the line it is on, 16 px wide. */
+  function lengthSpot(e, c, len, taken) {
+    var mid = P((e.lo + e.hi) / 2), half = len / 2, lo = P(e.lo) + half, hi = P(e.hi) - half, spots = [mid, lo, hi], best = mid, least = Infinity;
+    var near = taken.map(function (n) { return e.horiz ? { a: n.x1, b: n.x2, w: Math.min(n.y2, c + 8) - Math.max(n.y1, c - 8) } : { a: n.y1, b: n.y2, w: Math.min(n.x2, c + 8) - Math.max(n.x1, c - 8) }; })
+      .filter(function (n) { return n.w > 0; });
+    near.forEach(function (n) { spots.push(n.a - half, n.b + half); });
+    spots.forEach(function (s) {
+      if (s !== mid && (s < lo || s > hi)) return;
+      var cost = Math.abs(s - mid) / 1000;
+      near.forEach(function (n) { cost += n.w * Math.max(0, Math.min(n.b, s + half) - Math.max(n.a, s - half) - E); });
+      if (cost < least) { least = cost; best = s; }
+    });
+    return r2(best);
   }
   function featureSVG(f, setup) {
     var K = KINDS[f.kind], la = lineAttrs(f.x1, f.y1, f.x2, f.y2), s = '<line class="feat ' + K.cls + '" ' + la + '/>';
@@ -1728,12 +1759,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     for (y = Math.floor(B.minY) + 1; y < B.maxY; y++) g += '<line class="' + (y % 5 ? 'gridl' : 'gridl5') + '" ' + lineAttrs(B.minX, y, B.maxX, y) + '/>';
     var parkW = Math.max(B.maxX - B.minX, 20), parkY = B.maxY + PARK_TOP, ph = parkH();
     s += '<defs><clipPath id="roomclip"><polygon points="' + pts(o) + '"/></clipPath></defs>';
-    s += '<rect class="park" x="' + P(B.minX) + '" y="' + P(parkY) + '" width="' + P(parkW) + '" height="' + P(ph) + '" rx="6"/>';
+    /* When printed or downloaded, the holding area is only there if something is parked in it, and without the second line. */
+    s += '<g' + (parked() ? '' : ' class="editonly"') + '><rect class="park" x="' + P(B.minX) + '" y="' + P(parkY) + '" width="' + P(parkW) + '" height="' + P(ph) + '" rx="6"/>';
     /* A gray two-line label in the middle of the holding area, shrunk to fit narrow rooms. */
     var l2 = 'Park furniture here while you rearrange. It isn\'t counted as part of the room.', fs = Math.min(13, (parkW * S - 24) / (l2.length * 0.52));
     var cx = P(B.minX + parkW / 2), cy = P(parkY + ph / 2);
     s += '<text class="parklbl" text-anchor="middle" style="font-size:' + r2(fs) + 'px"><tspan class="big" x="' + cx + '" y="' + r2(cy - fs * 0.35) + '" style="font-size:' + r2(fs * 1.15) + 'px">Holding area</tspan>' +
-      '<tspan x="' + cx + '" y="' + r2(cy + fs * 1.05) + '">' + esc(l2) + '</tspan></text>';
+      '<tspan class="editonly" x="' + cx + '" y="' + r2(cy + fs * 1.05) + '">' + esc(l2) + '</tspan></text></g>';
     s += '<polygon class="floor" points="' + pts(o) + '"/>';
     if (opts.grid) s += '<g id="g-grid" clip-path="url(#roomclip)">' + g + '</g>';
     /* With no furniture anywhere (room or holding area), a large faint "Step 2" across the room.
@@ -1758,12 +1790,15 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     /* Walls can be dragged on both screens. The length labels are handles too, since boards and
        windows can cover the wall line. They are left out of the downloaded picture and printing. */
     s += '<g class="editonly">';
+    var taken = (opts.zones ? allZones() : []).map(function (z) { return textArea(z, z.label); }).concat(room.fixtures.map(function (f) { return textArea(fixBox(f), f.name); }));
     edges(o).forEach(function (e) {
         var mid = (e.lo + e.hi) / 2, probe = { x1: e.horiz ? mid : e.c, y1: e.horiz ? e.c : mid, x2: e.horiz ? mid : e.c, y2: e.horiz ? e.c : mid }, inw = inwardSign(probe);
         s += '<line class="wallhit ' + (e.horiz ? 'h' : 'v') + '" data-k="wall" data-id="' + e.i + '" ' + (e.horiz ? lineAttrs(e.lo, e.c, e.hi, e.c) : lineAttrs(e.c, e.lo, e.c, e.hi)) + '/>';
         if (!opts.walls) return;
         var lab = fmtFine(e.hi - e.lo), pw = lab.length * 6.2 + 12;
-        var tx = e.horiz ? P(mid) : P(e.c) + inw * 13, ty = e.horiz ? P(e.c) + inw * 13 : P(mid);
+        var line = P(e.c) + inw * 13, at = lengthSpot(e, line, pw, taken), tx = e.horiz ? at : line, ty = e.horiz ? line : at;
+        var hx = e.horiz ? pw / 2 : 8, hy = e.horiz ? 8 : pw / 2;
+        taken.push({ x1: tx - hx, y1: ty - hy, x2: tx + hx, y2: ty + hy });
         s += '<g transform="translate(' + tx + ' ' + ty + ')' + (e.horiz ? '' : ' rotate(-90)') + '"><rect class="wallpill ' + (e.horiz ? 'h' : 'v') + '" data-k="wall" data-id="' + e.i + '" x="' + r2(-pw / 2) + '" y="-8" width="' + r2(pw) + '" height="16" rx="4"/>' +
           '<text class="walllen" x="0" y="0" text-anchor="middle" dominant-baseline="central">' + lab + '</text></g>';
     });
@@ -1859,11 +1894,28 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     warns = Object.keys(found).map(function (k) { return found[k]; }).filter(function (w) { return w.g >= TOGETHER; }).sort(function (a, b) { return a.g - b.g; })
       .map(function (w) { return { ids: w.ids, g: w.g, text: 'Tight walkway: ' + fmt(w.g) + ' between ' + w.text }; });
   }
-  function seatCount() { return items.filter(function (it) { return TYPES[it.t].cls === 'chr' && !isSpare(box(it)); }).length; }
+  /* Furniture with "teacher" in its name is the teacher's. */
+  function forTeacher(T) { return /teacher/i.test(T.name); }
+  /* Seats for students: the chairs in the room, without the teacher's. A chair belongs to the nearest desk or table
+     less than TOGETHER away, and one chair at each teacher desk is the teacher's. */
+  function seatCount() {
+    var live = items.map(function (it) { return { T: TYPES[it.t], b: box(it) }; }).filter(function (x) { return !isSpare(x.b); }), n = 0;
+    var desks = live.filter(function (x) { return x.T.cls === 'tbl' || (x.T.cls === 'oth' && forTeacher(x.T)); });
+    live.forEach(function (c) {
+      if (c.T.cls !== 'chr') return;
+      var near = TOGETHER, at = null;
+      desks.forEach(function (d) {
+        var x = Math.max(0, c.b.x1 - d.b.x2, d.b.x1 - c.b.x2), y = Math.max(0, c.b.y1 - d.b.y2, d.b.y1 - c.b.y2), g = Math.sqrt(x * x + y * y);
+        if (g < near) { near = g; at = d; }
+      });
+      if (!forTeacher(c.T)) n++;
+      if (at) at[forTeacher(c.T) ? 'own' : 'plain'] = true;
+    });
+    return n - desks.filter(function (d) { return d.T.cls === 'oth' && d.plain && !d.own; }).length;
+  }
   function renderPlan() {
     computeIssues();
-    var vb = vbLock || viewBox();
-    svg.setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].join(' '));
+    showPart(vbLock || viewBox());
     svg.setAttribute('class', 'arrange' + (drag ? ' dragging' : ''));
     svg.innerHTML = drawing ? drawingSVG() : planSVG();
     fitPlan(); placeSelBar();
@@ -3222,40 +3274,66 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     });
   }
   /* counts: how many of each type (chairs come with the tables). side: the front of the room.
-     Returns up to three { st, pcs } in room coordinates, each different and each checked. */
-  function sgRun(counts, side) {
-    var ch = ORDER.filter(function (t) { return TYPES[t].cls === 'chr'; })[0] || null, fr = sgFrame(side), found = [];
-    sgWith(sgLocalRoom(fr), [], function () {
-      var ctx = { ch: ch, teach: [], tables: [], wall: [], desks: {}, facing: {} };
+     In a full room the search can take many seconds, so it works in turns of about 30 ms. In between, the browser can
+     show things and take clicks. Calls done with up to three { st, pcs } in room coordinates, each different and each
+     checked. Returns a function that stops the search. */
+  function sgRun(counts, side, done) {
+    var was, fr, lr, ctx, styles, st, tries, left, found, line = new MessageChannel();
+    function begin() {
+      was = JSON.stringify(roomGeom(room)); fr = sgFrame(side); lr = sgLocalRoom(fr);
+      ctx = { ch: ORDER.filter(function (t) { return TYPES[t].cls === 'chr'; })[0] || null, teach: [], tables: [], wall: [], desks: {}, facing: {} };
       ORDER.forEach(function (t) {
         var T = TYPES[t], n = counts[t] || 0, i;
         if (!n || T.cls === 'chr') return;
         for (i = 0; i < n; i++) {
           if (T.cls === 'tbl') ctx.tables.push(t);
-          else if (/teacher/i.test(T.name)) ctx.teach.push(t);
+          else if (forTeacher(T)) ctx.teach.push(t);
           else ctx.wall.push(t);
         }
       });
       ctx.wall.sort(function (a, b) { return TYPES[b].w * TYPES[b].h - TYPES[a].w * TYPES[a].h; });
       var hasRect = ctx.tables.some(function (t) { return TYPES[t].shape === 'rect'; });
-      SG_STYLES.forEach(function (st) {
-        if (found.length >= 3 || (st.key !== 'rows' && !hasRect)) return;
-        var P = sgParams(st.key, ctx), end = Date.now() + 4000;
-        for (var i = 0; i < P.length && Date.now() < end; i++) {
-          var pcs = sgGen(st.key, ctx, P[i]);
-          if (pcs && sgCheck(pcs)) { found.push({ st: st, pcs: pcs }); break; }
-        }
+      styles = SG_STYLES.filter(function (s) { return s.key === 'rows' || hasRect; }); tries = []; found = [];
+    }
+    /* One step: tries the next arrangement for this style, or goes on to the next style. Each style gets 4 seconds of
+       work. Returns false when there is nothing left to try. */
+    function attempt() {
+      if (!tries.length || left <= 0) {
+        if (found.length >= 3 || !styles.length) return false;
+        st = styles.shift(); tries = sgParams(st.key, ctx); left = 4000;
+        return true;
+      }
+      var pcs = sgGen(st.key, ctx, tries.shift());
+      if (pcs && sgCheck(pcs)) { found.push({ st: st, pcs: pcs }); tries = []; }
+      return true;
+    }
+    function results() {
+      var seen = {};
+      return found.map(function (f) {
+        return { st: f.st, pcs: f.pcs.map(function (p) { var b = fr.rect(sgBox(p), fr.back); return { t: p.t, x: b.x1, y: b.y1, r: (p.r + side) % 4 }; }) };
+      }).filter(function (f) {
+        var k = JSON.stringify(f.pcs);
+        if (seen[k]) return false;
+        seen[k] = 1;
+        return sgCheck(f.pcs);
       });
-    });
-    var seen = {};
-    return found.map(function (f) {
-      return { st: f.st, pcs: f.pcs.map(function (p) { var b = fr.rect(sgBox(p), fr.back); return { t: p.t, x: b.x1, y: b.y1, r: (p.r + side) % 4 }; }) };
-    }).filter(function (f) {
-      var k = JSON.stringify(f.pcs);
-      if (seen[k]) return false;
-      seen[k] = 1;
-      return sgCheck(f.pcs);
-    });
+    }
+    function turn() {
+      var out = null, t = performance.now(), end = t + 30, more = true;
+      try {
+        /* The first turn. Or furniture.csv came in meanwhile and changed the furniture: start again. */
+        if (JSON.stringify(roomGeom(room)) !== was) begin();
+        sgWith(lr, [], function () {
+          while (more && t < end) { more = attempt(); var now = performance.now(); left -= now - t; t = now; }
+        });
+        if (!more) out = results();
+      } catch (err) { if (window.console) console.error(err); out = []; }
+      if (out) { stop(); done(out); } else line.port2.postMessage(0);
+    }
+    function stop() { line.port1.onmessage = null; line.port1.close(); }
+    /* Messages to itself, not timers: browsers slow those down in a tab that isn't in front. */
+    line.port1.onmessage = turn; line.port2.postMessage(0);
+    return stop;
   }
   /* Adds each suggestion as a new layout: a copy of this one's room with the suggested furniture. */
   function sgMake(found) {
@@ -3608,6 +3686,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* Smart suggestions: the box asks for the furniture counts and the front of the room, and shows the door. */
   var sugDlg = $('dlg-sug');
   function sgMsg(t) { $('sg-msg').textContent = t || ''; }
+  /* While it works, the numbers and the front can't be changed. Closing the box in any way stops the search. */
+  var sgStop = null;
+  function sgWorking(stop) {
+    sgStop = stop;
+    $('sg-go').disabled = !!stop; $('sg-go').textContent = stop ? 'Working…' : 'Make 3 layouts';
+    Array.prototype.forEach.call(sugDlg.querySelectorAll('input, select'), function (x) { x.disabled = !!stop; });
+  }
+  sugDlg.addEventListener('close', function () { if (sgStop) { sgStop(); sgWorking(null); } });
   function sgChairLine() {
     var ch = ORDER.filter(function (t) { return TYPES[t].cls === 'chr'; })[0], n = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#sg-list input'), function (inp) {
@@ -3651,24 +3737,22 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('sg-cancel').addEventListener('click', function () { sugDlg.close(); });
   sugDlg.addEventListener('click', function (e) { if (e.target === sugDlg && !$('sg-go').disabled) sugDlg.close(); });
   $('sg-go').addEventListener('click', function () {
-    var counts = {}, tables = 0, go = $('sg-go'), side = Number($('sg-front').value) || 0;
+    var counts = {}, tables = 0;
     Array.prototype.forEach.call(document.querySelectorAll('#sg-list input'), function (inp) {
       var t = inp.getAttribute('data-t'), v = Math.max(0, Math.min(99, Math.round(Number(inp.value) || 0)));
       counts[t] = v; if (TYPES[t].cls === 'tbl') tables += v;
     });
     if (!tables) { sgMsg('Enter how many student tables or desks the room has.'); return; }
-    go.disabled = true; go.textContent = 'Working…'; sgMsg('');
-    /* A moment's pause so "Working…" shows before the search starts. */
-    setTimeout(function () {
-      var found = [];
-      try { found = sgRun(counts, side); } catch (err) { if (window.console) console.error(err); found = []; }
-      go.disabled = false; go.textContent = 'Make 3 layouts';
+    sgMsg('');
+    sgWorking(sgRun(counts, Number($('sg-front').value) || 0, function (found) {
+      sgWorking(null);
+      if (!sugDlg.open) return;
       if (!found.length) {
         sgMsg('All of this furniture doesn\'t fit in this room with 2′ walkways, at least 1½′ behind every chair, and the doorway clear. Try fewer pieces, or check the wall lengths.');
         return;
       }
       sugDlg.close(); sgMake(found);
-    }, 40);
+    }));
   });
   $('btn-flip-lr').addEventListener('click', function () { closeDrops(); flipRoom(true); });
   $('btn-flip-fb').addEventListener('click', function () { closeDrops(); flipRoom(false); });
@@ -3779,6 +3863,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var NS = 'http://www.w3.org/2000/svg', c = svg.cloneNode(true);
     c.setAttribute('xmlns', NS);
     c.setAttribute('data-theme', 'light');
+    c.setAttribute('viewBox', [vb.x, vb.y, vb.w, vb.h].join(' '));
     c.setAttribute('width', vb.w * 2); c.setAttribute('height', vb.h * 2);
     c.setAttribute('class', 'arrange');
     var over = c.querySelector('#g-over'); if (over) over.innerHTML = '';
@@ -3813,7 +3898,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     function fail() { setStatus('The picture could not be made in this browser.'); }
     setStatus('Making the picture…');
     selected.clear(); renderAll();
-    var vb = viewBox(), img = new Image();
+    var vb = viewBox(true), img = new Image();
     img.onerror = fail;
     img.onload = function () {
       try {
@@ -3891,13 +3976,15 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     fr.readAsArrayBuffer(file);
   }
   $('btn-download').addEventListener('click', downloadLayout);
-  /* Print and Ctrl+P show only the plan, in the light theme, under a one-line heading. See the @media print styles.
+  /* Print and Ctrl+P show only the plan, in the light theme, under a one-line heading, and without an empty holding
+     area. See the @media print styles.
      A size still being typed counts, as it does after a click on Print. */
   function readyToPrint() {
     if (typing) leaveField();
     var seats = seatCount();
     $('print-head').textContent = room.name + ' · ' + seats + (seats === 1 ? ' seat' : ' seats') + ' · ' + new Date().toLocaleDateString();
     document.documentElement.setAttribute('data-theme', 'light');
+    showPart(viewBox(true));
   }
   $('btn-print').addEventListener('click', function () { readyToPrint(); window.print(); });
   /* Light/dark switch in the status bar. The choice is remembered in this browser; with no choice saved,
@@ -3923,7 +4010,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   if (darkMQ) { if (darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme); else if (darkMQ.addListener) darkMQ.addListener(applyTheme); }
   applyTheme();
   window.addEventListener('beforeprint', readyToPrint);
-  window.addEventListener('afterprint', applyTheme);
+  window.addEventListener('afterprint', function () { applyTheme(); showPart(vbLock || viewBox()); });
   $('btn-upload').addEventListener('click', function () { $('file-upload').click(); });
   $('file-upload').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];

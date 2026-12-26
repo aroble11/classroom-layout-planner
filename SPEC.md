@@ -155,7 +155,7 @@ New:
 - Pieces outside the room.
 - Pieces inside a clear zone.
 - **Walkway warning:** gaps under 2′ between pieces, or between a piece and a wall, where someone would need to walk.
-- **Seat count:** the number of chairs in the room.
+- **Seat count:** the number of chairs in the room, without the teacher's chair.
 - **Inventory:** how many of each type are in the room against how many the room has, when a count was entered.
 
 ## 9. Saving, downloading and uploading
