@@ -327,6 +327,8 @@ button.primary { background: var(--ink); color: var(--surface); border-color: va
 @media print {
   @page { margin: 12mm; }
   body { background: #fff !important; padding: 0 !important; }
+  /* On screen the page is at least as high as the window. On paper that gave Firefox an empty second page. */
+  .app { min-height: 0; }
   .topbar, .toolbar, .rail, .panel, .hint, .statusbar, .selbar, .sizebox, #plan .editonly { display: none !important; }
   #print-head { display: block; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: #000; }
   .work { display: block; }
@@ -508,6 +510,9 @@ button.danger { color: var(--danger); }
   body { background: #fff !important; }
   .canvas { background: #fff; }
   #plan { border: none; border-radius: 0; box-shadow: none; background: #fff; }
+  /* Nothing shows what is selected, and a box that is open doesn't cover the plan. */
+  #g-over, .selring, .dlg { display: none !important; }
+  .it.sel:not(.bad) .body { stroke-width: 1.2; }
 }
 </style>
 <script>
@@ -726,8 +731,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* furniture.csv, once loaded: the owner's one place to add furniture types. Each layout gets
      every name in it that it doesn't have yet. room.csvSeen remembers the names already offered
      to that layout, so a type removed from a layout's list doesn't come back, and a size changed
-     in the file doesn't overwrite a layout's own size. The pieces a new layout starts with
-     (legacyTypes) take the file's size, color and chairs the first time. An uploaded layout keeps its own. */
+     in the file doesn't overwrite a layout's own size. It goes along in a downloaded file. The pieces
+     a new layout starts with (legacyTypes) take the file's size, color and chairs the first time. An
+     uploaded layout keeps its own. */
   var CSV_LIST = [];
   /* Until Dec 2026 those pieces ignored the file, so older layouts and files can still have these two built-in
      widths. The size boxes can't make them (2′ 2″ is 2.167), so they were never chosen by hand and are put right. */
@@ -759,6 +765,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     r.csvSeen = seen.slice(0, 300);
     if (added && starter) r.draft.items = starterItems(r.types);
     return added;
+  }
+  /* A name taken out of the layout's list by hand counts as offered, also if furniture.csv has yet to load. */
+  function nameGone(n) {
+    var k = n.trim().toLowerCase();
+    room.csvSeen = (room.csvSeen || []).filter(function (x) { return x !== k; }).concat(k);
   }
   function splitCSV(line) {
     var out = [], cur = '', q = false;
@@ -1020,7 +1031,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     function txt(v, d) { return (typeof v === 'string' && v.trim()) ? v.trim().slice(0, 40) : d; }
     var r = { id: sid(o.id, 'r'), name: (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 60) : 'Room', outline: pts, types: sanitizeTypes(o.types), features: [], fixtures: [], zones: [], layouts: [], draft: emptyDraft() };
     if (!r.types.length) r.types = legacyTypes();
-    r.csvSeen = Array.isArray(o.csvSeen) ? o.csvSeen.filter(function (x) { return typeof x === 'string'; }).slice(0, 300) : [];
+    /* Names are at most 40 characters. Anything much longer in a file is not a name. */
+    r.csvSeen = Array.isArray(o.csvSeen) ? o.csvSeen.filter(function (x) { return typeof x === 'string' && x.length <= 80; }).slice(0, 300) : [];
     var map = typeMap(r.types);
     (Array.isArray(o.features) ? o.features : []).forEach(function (f) {
       if (!f || !KINDS[f.kind]) return;
@@ -1092,7 +1104,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     saved.forEach(function (l) { if (l !== twin) out.push(copy(newId('r'), l.name, l.items)); });
     return out;
   }
-  function roomGeom(r) { return { id: r.id, name: r.name, outline: r.outline, types: r.types, features: r.features, fixtures: r.fixtures, zones: r.zones }; }
+  function roomGeom(r) { return { id: r.id, name: r.name, outline: r.outline, types: r.types, csvSeen: r.csvSeen || [], features: r.features, fixtures: r.fixtures, zones: r.zones }; }
 
   /* The store: { v: 3, active, rooms, deskChair, gone }, where each "room" is a layout. v2 stores held rooms
      that each had several saved layouts; they are split up by splitRoom. gone lists the ids of deleted layouts
@@ -1275,7 +1287,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
      They are put away (kept, by layout id) while another layout is open, and in sessionStorage through a
      refresh. Each browser tab has its own, and closing the tab ends them. "now" is the layout as it was when
      its steps were put away. If it is different when they are brought back, another tab changed it: that
-     becomes one step ('o' in hist), so the older steps still fit. Raise UNDO_V if what a step holds changes. */
+     becomes one step ('o' in hist), so the older steps still fit. A new name alone doesn't (see sRestore).
+     Raise UNDO_V if what a step holds changes. */
   var UNDO_KEY = 'classroom-planner-undo', UNDO_V = 1, kept = {};
   function undoNow() { return { now: roomSnap(), hist: hist, histRedo: histRedo, undoStack: undoStack, redoStack: redoStack, sUndo: sUndo, sRedo: sRedo }; }
   function bringUndo() {
@@ -1286,6 +1299,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     try { then = k.now ? sanitizeRoom(JSON.parse(k.now), true) : null; } catch (e) { hist = []; histRedo = []; }
     if (!then) return;
     applyCsv(then);
+    then.name = room.name; then.draft.name = room.draft.name;
     if (plain(then) === plain(room)) return;
     if (hist[hist.length - 1] === 'o') { histRedo = []; redoStack = []; sRedo = []; } else pushS(k.now, 'o');
   }
@@ -2113,7 +2127,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       v = v.trim().slice(0, 40);
       if (T && !v) return;
       sCommit();
-      if (T) T.name = v; else if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
+      if (T) { nameGone(T.name); T.name = v; } else if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
       changed();
     } else if (id === 'sb-all') sizeAll = el.checked;
     else if (id === 'sb-cls') { sCommit(); setType(T, v, T.shape, T.w, T.h); useTypes(); changed(); }
@@ -2155,6 +2169,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     sCommit(); pendingTypeDelete = false;
     var id = T.id;
+    nameGone(T.name);
     room.types = room.types.filter(function (t) { return t.id !== id; });
     items = items.filter(function (it) { return it.t !== id; });
     room.layouts.forEach(function (l) { l.items = l.items.filter(function (it) { return it.t !== id; }); });
@@ -2229,10 +2244,22 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
      each step was, newest last. Past 120 furniture steps or 60 room steps the oldest go, in order whatever
      their kind, so hist always matches the copies. */
   function mark(k) {
-    hist.push(k); histRedo = []; redoStack = []; sRedo = [];
+    hist.push(k); histRedo = []; redoStack = []; sRedo = []; pressStep = pressing > 0;
     while (hist.length && (undoStack.length > 120 || sUndo.length > 60)) { if (hist.shift() === 'f') undoStack.shift(); else sUndo.shift(); }
   }
-  function pushF(before) { undoStack.push(before); mark('f'); }
+  /* One press of a key is one step, however long it is held down. The browser sends a key that is held down again
+     and again: pressing is 1 when it goes down, 2 when it comes again, and 0 once it is let go or the mouse is used.
+     pressStep is true if the last step was made by the key that is down. What it goes on to change is then part of
+     that step, which already holds how things were before. This also goes for the arrow keys in a number box. */
+  var pressing = 0, pressStep = false;
+  ['keydown', 'keyup', 'pointerdown', 'pointerup', 'click'].forEach(function (t) {
+    window.addEventListener(t, function (e) {
+      pressing = t !== 'keydown' ? 0 : e.repeat ? 2 : 1;
+      if (pressing < 2) pressStep = false;
+    }, true);
+  });
+  function goesOn(k) { return pressing === 2 && pressStep && hist[hist.length - 1] === k; }
+  function pushF(before) { if (goesOn('f')) return; undoStack.push(before); mark('f'); }
   function commit() { pushF(snapshot()); }
   function changed() { saveStore(); renderAll(); }
   function restore(json) {
@@ -2255,24 +2282,61 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     else return;
     hist.push(k); changed();
   }
-  function roomCenter() {
-    var B = RB(), c = { x: (B.minX + B.maxX) / 2, y: (B.minY + B.maxY) / 2 };
-    if (pointIn(c.x, c.y, room.outline)) return c;
-    return { x: B.minX + (B.maxX - B.minX) / 4, y: B.minY + (B.maxY - B.minY) / 4 };
+  /* The middle of the room's whole width and depth. With a large corner cut out, that can be outside the walls. */
+  function roomCenter() { var B = RB(); return { x: (B.minX + B.maxX) / 2, y: (B.minY + B.maxY) / 2 }; }
+  /* Where new pieces go: the spot nearest the middle of the room where they fit. list is what is added, as
+     { t, x, y, r }: a piece at 0, 0 and any chairs around it. Tried in this order: clear of everything with a walkway
+     all round; clear of everything; and when the room is too full for that (free is false), on top of other
+     furniture, but inside the walls if they fit there at all. Returns where the first piece goes. */
+  function spotFor(list) {
+    var T = TYPES[list[0].t], B = RB(), c = roomCenter(), x0 = snap(c.x - T.w / 2), y0 = snap(c.y - T.h / 2);
+    var side = Math.max(B.maxX - B.minX, B.maxY - B.minY), step = SNAP * Math.ceil(side / 30), rings = Math.ceil((side / 2 + 3) / step);
+    var added = list.map(shapeOf), zones = allZones().map(function (z) { return { b: z }; });
+    var others = items.map(shapeOf).filter(function (s) { return !isSpare(s.b); }).concat(room.fixtures.map(function (f) { return { b: fixBox(f) }; }));
+    var boxes = others.map(function (s) { return s.b; }), near = others.concat(zones);
+    function grow(b, x, y, m) { return { x1: b.x1 + x - m, y1: b.y1 + y - m, x2: b.x2 + x + m, y2: b.y2 + y + m }; }
+    var fits = {
+      middle: function (x, y) { return pointIn(x + T.w / 2, y + T.h / 2, room.outline); },
+      inside: function (x, y) { return added.every(function (s) { return inRoom(grow(s.b, x, y, 0), s.round); }); },
+      clear: function (x, y) {
+        return !added.some(function (s) { var p = { b: grow(s.b, x, y, 0), round: s.round }; return near.some(function (o) { return hit(p, o); }); }) && fits.inside(x, y);
+      },
+      walkway: function (x, y) {
+        return !added.some(function (s) { return sgHitAny(grow(s.b, x, y, SGW), boxes); }) && fits.clear(x, y) &&
+          added.every(function (s) { return inRoom(grow(s.b, x, y, SGW), false); });
+      }
+    };
+    /* Looks in wider and wider squares around (x, y), and returns the nearest spot that fits. */
+    function nearest(ok, x, y) {
+      var best = null, k, i, j, d;
+      for (k = 0; k <= rings && !(best && best.d <= k); k++) for (i = -k; i <= k; i++) for (j = -k; j <= k; j += Math.abs(i) < k ? 2 * k : 1) {
+        d = Math.sqrt(i * i + j * j);
+        if ((!best || d < best.d) && ok(x + i * step, y + j * step)) best = { x: r2(x + i * step), y: r2(y + j * step), d: d };
+      }
+      return best;
+    }
+    var at = nearest(fits.walkway, x0, y0) || nearest(fits.clear, x0, y0), free = !!at, n;
+    if (!at) {
+      /* A little further along for each piece of this kind, so that they don't hide each other. */
+      n = items.filter(function (x) { return x.t === T.id; }).length % 6 * 0.5;
+      at = nearest(fits.inside, x0 + n, y0 + n) || nearest(fits.middle, x0 + n, y0 + n) || { x: x0, y: y0 };
+    }
+    return { x: at.x, y: at.y, free: free };
+  }
+  /* Adds and selects new pieces (see spotFor). Returns whether there was a free spot for them. Any wall, door or board
+     selected before is let go, or Delete and the arrow keys would still act on it. */
+  function addPieces(list) {
+    var at = spotFor(list), add = list.map(function (p) { return mk(p.t, r2(at.x + p.x), r2(at.y + p.y), p.r); });
+    items = items.concat(add); ssel = null; selected = new Set(add.map(function (it) { return it.id; }));
+    return at.free;
   }
   function addItem(t) {
     commit();
-    var T = TYPES[t], n = items.filter(function (x) { return x.t === t; }).length % 6, c = roomCenter();
-    var it = mk(t, r2(snap(c.x - T.w / 2) + n * 0.5), r2(snap(c.y - T.h / 2) + n * 0.5), 0), sel = [it.id];
-    items.push(it);
-    var nc = T.chairs || 0, ch = nc ? ORDER.filter(function (id) { return TYPES[id].cls === 'chr'; })[0] : null;
-    if (ch) chairsAt(T, TYPES[ch], it.x, it.y).forEach(function (c) {
-      var chair = mk(c.t, c.x, c.y, c.r);
-      items.push(chair); sel.push(chair.id);
-    });
-    /* Any wall, door or board selected before is let go, or Delete and the arrow keys would still act on it. */
-    ssel = null; selected = new Set(sel); changed();
-    if (ch) setStatus('Added a ' + T.name + ' with ' + (nc === 1 ? 'a chair' : nc + ' chairs') + '. They are separate pieces: click one to move it on its own.');
+    var T = TYPES[t], nc = T.chairs || 0, ch = nc ? ORDER.filter(function (id) { return TYPES[id].cls === 'chr'; })[0] : null;
+    var chairs = nc === 1 ? 'a chair' : nc + ' chairs', free = addPieces([{ t: t, x: 0, y: 0, r: 0 }].concat(ch ? chairsAt(T, TYPES[ch], 0, 0) : []));
+    changed();
+    if (!free) setStatus('There is no free space big enough for this ' + T.name + (ch ? ' with ' + chairs : '') + ', so it is near the middle of the room.');
+    else if (ch) setStatus('Added a ' + T.name + ' with ' + chairs + '. They are separate pieces: click one to move it on its own.');
   }
   /* The chairs (type C) that come with a table T whose top-left corner is at (x, y). */
   function chairsAt(T, C, x, y) {
@@ -2356,11 +2420,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
 
   /* ---------- changing the room ---------- */
   function roomSnap() { sync(); return JSON.stringify(room); }
-  function pushS(before, kind) { sUndo.push(before); mark(kind || 's'); }
+  function pushS(before, kind) { kind = kind || 's'; if (goesOn(kind)) return; sUndo.push(before); mark(kind); }
   function sCommit() { pushS(roomSnap()); }
   function sRestore(json) {
     var r = JSON.parse(json), i = store.rooms.indexOf(room);
-    r.id = room.id;
+    /* The layout's name isn't part of a step. It keeps the one it has now, which may be newer than the step. */
+    r.id = room.id; r.name = room.name;
     /* A step from before a refresh may be older than furniture since added to furniture.csv. */
     applyCsv(r);
     store.rooms[i] = r; room = r; useTypes(); items = hydrate(r.draft.items) || [];
@@ -3412,9 +3477,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var w = cls === 'chr' ? 1.625 : cls === 'tbl' ? 2 : 3, h = cls === 'chr' ? 1.625 : cls === 'tbl' ? 1.5 : 2;
     var t = { id: newId('t'), name: nm, shape: 'rect', w: w, h: h, cls: cls, owned: null, chairs: chairsFor(cls, w, h, null, 'rect') };
     room.types.push(t); useTypes();
-    var c = roomCenter(), it = mk(t.id, r2(snap(c.x - w / 2)), r2(snap(c.y - h / 2)), 0);
-    items.push(it); selected = new Set([it.id]); ssel = null;
-    sizeOpen = true; sizeFor = 'it:' + it.id;
+    addPieces([{ t: t.id, x: 0, y: 0, r: 0 }]);
+    sizeOpen = true; sizeFor = 'it:' + items[items.length - 1].id;
     openNewForm(false); changed();
     setStatus('Added "' + nm + '". Type its size in the box, then drag it into place.');
   });
@@ -3622,7 +3686,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
        v2: adds room: { id, name, outline, features, fixtures, zones }
        v3: room also has types, its furniture list (older rooms get the original room's furniture).
            Since Nov 2026 a type may carry chairs (a number) and a zone depth, pre and post (see zoneRect).
-           Since Dec 2026 a type may carry hand and depth (see setType and TYPES).
+           Since Dec 2026 a type may carry hand and depth (see setType and TYPES), and room has csvSeen (see applyCsv).
            All are additions older planners ignore, so the version stayed 3. */
   var FILE_KEY = 'classroom-layout-planner', FILE_V = 3;
   var crcTable = null;
@@ -3749,7 +3813,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function openFromFile(data) {
     if (!data || data.app !== FILE_KEY || !Array.isArray(data.items)) { setStatus('That file is not a layout from this planner.'); return; }
     if (Number(data.v) > FILE_V) { setStatus('That file was made with a newer version of the planner. Refresh this page and try again.'); return; }
-    var nm = (typeof data.name === 'string' && data.name.trim()) ? data.name.trim().slice(0, 60) : 'Uploaded layout';
+    var nm = (typeof data.name === 'string' && data.name.trim()) ? data.name.trim().slice(0, 60) : 'Uploaded layout', R = data.room;
+    /* Files from before 25 Dec 2026 have no csvSeen. By 21 Nov 2026 every layout had been offered these nine names,
+       so one that is not in such a file's list was removed or renamed there. */
+    if (R && Array.isArray(R.types) && R.csvSeen === undefined && Number(data.savedAt) > Date.UTC(2026, 10, 21)) {
+      R.csvSeen = legacyTypes().map(function (t) { return t.name.toLowerCase(); }).concat('podium', 'filing cabinet');
+    }
     sync();
     var r = layoutFromFile(data.room, nm, data.items);
     if (!r) { setStatus('The room in that file could not be read.'); return; }
@@ -3788,14 +3857,15 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     fr.readAsArrayBuffer(file);
   }
   $('btn-download').addEventListener('click', downloadLayout);
-  /* Print shows only the plan, in the light theme, under a one-line heading. See the @media print styles. */
-  $('btn-print').addEventListener('click', function () {
-    selected.clear(); renderAll();
+  /* Print and Ctrl+P show only the plan, in the light theme, under a one-line heading. See the @media print styles.
+     A size still being typed counts, as it does after a click on Print. */
+  function readyToPrint() {
+    if (typing) leaveField();
     var seats = seatCount();
     $('print-head').textContent = room.name + ' · ' + seats + (seats === 1 ? ' seat' : ' seats') + ' · ' + new Date().toLocaleDateString();
     document.documentElement.setAttribute('data-theme', 'light');
-    window.print();
-  });
+  }
+  $('btn-print').addEventListener('click', function () { readyToPrint(); window.print(); });
   /* Light/dark switch in the status bar. The choice is remembered in this browser; with no choice saved,
      the page follows the computer's setting. Printing always uses light, then puts the choice back. */
   var THEME_KEY = 'classroom-planner-theme';
@@ -3818,7 +3888,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   });
   if (darkMQ) { if (darkMQ.addEventListener) darkMQ.addEventListener('change', applyTheme); else if (darkMQ.addListener) darkMQ.addListener(applyTheme); }
   applyTheme();
-  window.addEventListener('beforeprint', function () { document.documentElement.setAttribute('data-theme', 'light'); });
+  window.addEventListener('beforeprint', readyToPrint);
   window.addEventListener('afterprint', applyTheme);
   $('btn-upload').addEventListener('click', function () { $('file-upload').click(); });
   $('file-upload').addEventListener('change', function (e) {
