@@ -430,6 +430,12 @@ button.danger { color: var(--danger); }
 /* Undo and Redo sit at the end of the rail, or just above the status bar when the rail runs past the bottom of
    the window. --bar-h is the status bar's height, which grows when a message needs two lines. */
 .undobar { position: sticky; bottom: var(--bar-h, 42px); z-index: 4; display: flex; flex-direction: column; gap: 6px; margin: 0 -10px -14px; padding: 0 10px 14px; background: linear-gradient(var(--rail), var(--rail)), var(--bg); }
+/* In a low window the New furniture form sits on Undo and Redo, or its Add button would be behind them. --undo-h is
+   their height. When the window is too low for all of it, the form stays at its place in the list. */
+@media (min-height: 370px) {
+  .newf.open { position: sticky; bottom: calc(var(--bar-h, 42px) + var(--undo-h, 70px)); z-index: 4; margin: 0 -10px; padding: 0 14px 0 10px; background: linear-gradient(var(--rail), var(--rail)), var(--bg); }
+  .newf.open::before { content: ""; position: absolute; left: 18px; right: 18px; top: 0; border-top: 1px solid var(--sep); }
+}
 /* the plan sheet */
 .canvas { background: var(--canvas); }
 #plan { background: var(--sheet); border: 1px solid var(--sheet-line); border-radius: 18px; box-shadow: var(--sheet-shadow); }
@@ -710,12 +716,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
   /* Gives a type another color group, shape or size. Its number of chairs follows, unless it was set by hand:
      then it stays, also after a time as a gray chair, which brings none. Before Dec 2026 hand wasn't kept, so
-     without it any number other than the usual one counts as set by hand. */
+     without it any number other than the usual one counts as set by hand. A name with the size in it follows too. */
   function setType(T, cls, shape, w, h) {
+    var own = ownSize(T);
     if (T.hand === undefined && T.chairs !== chairsFor(T.cls, T.w, T.h, null, T.shape)) T.hand = T.chairs;
     T.cls = cls; T.shape = shape; T.w = w; T.h = h;
     T.chairs = chairsFor(cls, w, h, T.hand, shape);
+    if (own) T.name = sizeName(T);
   }
+  /* Pieces resized on their own get a type of their own, named after its size: "Table (6′ × 2′)" (see
+     applyFurnitureSize). It counts as one for as long as it has the name it was given. */
+  function plainName(n) { return n.replace(/\s*\([^)]*\)$/, '').slice(0, 24).trim(); }
+  function sizeName(T) { return (plainName(T.name) + ' (' + fmtFine(T.w) + (T.shape === 'round' ? ' round)' : ' × ' + fmtFine(T.h) + ')')).trim(); }
+  function ownSize(T) { return T.name === sizeName(T); }
   /* The furniture of the original room. Rooms saved before furniture lists existed get this list. */
   function legacyTypes() {
     return [
@@ -820,7 +833,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (owned !== null && (!isFinite(owned) || owned < 0)) owned = null;
       seen[t.id] = 1;
       var cls = GROUPS[t.cls] ? t.cls : 'oth', ch = typeof t.chairs === 'number' ? t.chairs : (cls !== 'tbl' && t.chair === true ? 1 : null);
-      var T = { id: t.id.slice(0, 40), name: (typeof t.name === 'string' && t.name.trim()) ? t.name.trim().slice(0, 40) : 'Furniture', shape: shape, w: r2(w), h: r2(d), cls: cls, owned: owned, chairs: chairsFor(cls, w, d, ch, shape) };
+      var T = { id: t.id.slice(0, 40), name: (typeof t.name === 'string' && t.name.trim()) ? t.name.trim().slice(0, 50) : 'Furniture', shape: shape, w: r2(w), h: r2(d), cls: cls, owned: owned, chairs: chairsFor(cls, w, d, ch, shape) };
       /* hand is always the same number as chairs, except on a gray chair, where chairs is 0 and hand can be 0 to 8. */
       if (typeof t.hand === 'number' && t.hand === (cls === 'chr' ? chairsFor('oth', w, d, t.hand) : T.chairs)) T.hand = t.hand;
       if (shape === 'round' && typeof t.depth === 'number' && t.depth >= 0.2 && t.depth <= 40) T.depth = r2(t.depth);
@@ -1031,7 +1044,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     function txt(v, d) { return (typeof v === 'string' && v.trim()) ? v.trim().slice(0, 40) : d; }
     var r = { id: sid(o.id, 'r'), name: (typeof o.name === 'string' && o.name.trim()) ? o.name.trim().slice(0, 60) : 'Room', outline: pts, types: sanitizeTypes(o.types), features: [], fixtures: [], zones: [], layouts: [], draft: emptyDraft() };
     if (!r.types.length) r.types = legacyTypes();
-    /* Names are at most 40 characters. Anything much longer in a file is not a name. */
+    /* Names are at most 50 characters (40 typed, or 24 and a size). Anything much longer in a file is not a name. */
     r.csvSeen = Array.isArray(o.csvSeen) ? o.csvSeen.filter(function (x) { return typeof x === 'string' && x.length <= 80; }).slice(0, 300) : [];
     var map = typeMap(r.types);
     (Array.isArray(o.features) ? o.features : []).forEach(function (f) {
@@ -1126,7 +1139,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       /* First visit: the starter room. Data from the version before rooms existed goes into the
          original default room, which its furniture positions were made for. */
       var oldDraft = readLS(OLD_DRAFT_KEY), oldSaved = readLS(OLD_SAVED_KEY);
-      var d = (oldDraft || oldSaved) ? defaultRoom() : starterRoom(), dmap = typeMap(d.types);
+      firstVisit = !oldDraft && !oldSaved;
+      var d = firstVisit ? starterRoom() : defaultRoom(), dmap = typeMap(d.types);
       /* In place of damaged data it gets an id of its own, or a tab that is still open could take it for the
          layout it has under the usual id. */
       if (lastText) d.id += '-' + codeFor(lastText);
@@ -1154,6 +1168,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* ---------- state ---------- */
   var lastText = null;   /* the saved data as this tab last read or wrote it */
   try { lastText = localStorage.getItem(STORE_KEY); } catch (e) { /* storage unavailable */ }
+  var firstVisit = false;   /* nothing was kept in this browser yet, so there is nothing to pick up */
   var store = loadStore();
   var room = null, items = [];
   var selected = new Set(), undoStack = [], redoStack = [];
@@ -1496,7 +1511,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   loadRoom(byId(store.active));
   nameInput.value = room.name;
   writeStore();
-  if (items.length && !unsaved && !damaged) setStatus('Picked up where you left off in this browser.');
+  if (items.length && !firstVisit && !unsaved && !damaged) setStatus('Picked up where you left off in this browser.');
 
   /* ---------- drawing the plan ---------- */
   function P(v) { return r2(v * S); }
@@ -2217,21 +2232,28 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var tw = r2(rot && !round ? d : w), th = r2(rot && !round ? w : d);
     if (tw === T.w && th === T.h) return;
     sCommit();
-    var label = round ? fmtFine(tw) + ' across' : fmtFine(tw) + ' × ' + fmtFine(th);
-    if (sizeAll) {
-      setType(T, T.cls, T.shape, tw, th);
-      setStatus('Every ' + T.name + ' is now ' + label + '.');
-    } else {
-      var base = T.name.replace(/\s*\([^)]*\)$/, '').slice(0, 24), nm = base + ' (' + (round ? fmtFine(tw) + ' round' : fmtFine(tw) + ' × ' + fmtFine(th)) + ')';
-      var nt = room.types.filter(function (x) { return x.name === nm && x.shape === T.shape && x.cls === T.cls && x.w === tw && x.h === th; })[0];
-      if (!nt) {
-        nt = JSON.parse(JSON.stringify(T)); nt.id = newId('t'); nt.name = nm; nt.owned = null;
-        setType(nt, T.cls, T.shape, tw, th); room.types.push(nt);
-      }
-      fz.list.forEach(function (it) { it.t = nt.id; });
+    /* With "Resize every …" unticked, the selected pieces get a type of their own (nt), or join the one there is in
+       that size (to). A type of their own that they already have is only there for them, so when no other piece uses
+       it, it changes along with them and none is left behind unused. In the size it came from, they are back to the
+       normal type. */
+    var label = round ? fmtFine(tw) + ' across' : fmtFine(tw) + ' × ' + fmtFine(th), was = T.name, own = ownSize(T), every = sizeAll, to = null;
+    var nt = JSON.parse(JSON.stringify(T));
+    setType(nt, T.cls, T.shape, tw, th); nt.name = sizeName(nt);
+    function mine(it) { return it.t === T.id && (sizeAll || fz.list.indexOf(it) >= 0); }
+    if (own && !every) { every = true; eachStoredItem(function (it) { if (it.t === T.id && !mine(it)) every = false; }); }
+    if (own || !every) to = room.types.filter(function (x) {
+      return x !== T && x.shape === T.shape && x.cls === T.cls && shown(x.w) === shown(tw) && shown(x.h) === shown(th) &&
+        (x.name === nt.name || (own && x.name.slice(0, 24).trim() === plainName(was) && x.chairs === nt.chairs));
+    })[0];
+    if (every && !to) setType(T, T.cls, T.shape, tw, th);
+    else {
+      if (!to) { to = nt; to.id = newId('t'); to.owned = null; room.types.push(to); }
+      eachStoredItem(function (it) { if (mine(it)) it.t = to.id; });
+      if (every) room.types = room.types.filter(function (x) { return x !== T; });
       useTypes();
-      setStatus((fz.list.length === 1 ? 'This piece is' : 'These pieces are') + ' now "' + nm + '". Other pieces kept their size.');
     }
+    if (sizeAll) setStatus('Every ' + was + ' is now ' + label + '.');
+    else setStatus((fz.list.length === 1 ? 'This piece is' : 'These pieces are') + ' now "' + (to || T).name + '". Other pieces kept their size.');
     changed();
   }
   function renderAll() { renderPlan(); renderChrome(); renderPanel(); fitPlan(); placeSelBar(); renderSizeBox(); }
@@ -3465,8 +3487,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* New furniture: a name and a color. It starts at a standard size, with the Edit box open. */
   function openNewForm(show) {
     $('newf-form').hidden = !show; $('btn-newf').hidden = show;
+    $('newf-form').parentNode.className = show ? 'newf open' : 'newf';
     if (show) { $('nf-name').value = ''; $('nf-name').focus(); }
   }
+  /* The list moves when the form opens or closes, and the second click of a double click is then on another button
+     than the first. It only counts on the same one. */
+  var firstOn = null;
+  ['mousedown', 'click'].forEach(function (t) {
+    $('tb-arrange').addEventListener(t, function (e) {
+      var on = e.target.closest('button, input, select') || e.target;
+      if (e.detail < 2) firstOn = on;
+      else if (on !== firstOn) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  });
   $('btn-newf').addEventListener('click', function () { openNewForm(true); });
   $('nf-cancel').addEventListener('click', function () { openNewForm(false); });
   $('nf-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('nf-add').click(); else if (e.key === 'Escape') openNewForm(false); });
@@ -3478,7 +3511,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var t = { id: newId('t'), name: nm, shape: 'rect', w: w, h: h, cls: cls, owned: null, chairs: chairsFor(cls, w, h, null, 'rect') };
     room.types.push(t); useTypes();
     addPieces([{ t: t.id, x: 0, y: 0, r: 0 }]);
-    sizeOpen = true; sizeFor = 'it:' + items[items.length - 1].id;
+    sizeOpen = true; sizeFor = 'it:' + items[items.length - 1].id; sizeAll = true; pendingTypeDelete = false;
     openNewForm(false); changed();
     setStatus('Added "' + nm + '". Type its size in the box, then drag it into place.');
   });
@@ -3524,11 +3557,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   window.addEventListener('resize', refit);
   /* The fonts arrive after the plan is drawn, and can change how tall the status bar is. */
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit);
-  /* Undo and Redo sit just above the status bar, however tall it is (see .undobar). Rounded down, so that the
-     list never shows through a hairline gap between them. */
-  if (window.ResizeObserver) new ResizeObserver(function () {
-    document.documentElement.style.setProperty('--bar-h', Math.floor(document.querySelector('.statusbar').getBoundingClientRect().height) + 'px');
-  }).observe(document.querySelector('.statusbar'));
+  /* Undo and Redo sit just above the status bar, however tall it is (see .undobar), and the New furniture form just
+     above them. Rounded down, so that the list never shows through a hairline gap between them. */
+  if (window.ResizeObserver) [['--bar-h', '.statusbar'], ['--undo-h', '.undobar']].forEach(function (x) {
+    var el = document.querySelector(x[1]);
+    new ResizeObserver(function () { document.documentElement.style.setProperty(x[0], Math.floor(el.getBoundingClientRect().height) + 'px'); }).observe(el);
+  });
   $('btn-draw').addEventListener('click', startDraw);
   $('btn-draw-finish').addEventListener('click', finishDraw);
   $('btn-draw-back').addEventListener('click', function () { if (drawing && drawing.pts.length) { drawing.pts.pop(); drawing.cur = null; renderAll(); } });
