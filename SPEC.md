@@ -2,17 +2,30 @@
 
 Status: all six build steps were completed and published on 14 Nov 2026. The site is https://aroble11.github.io/classroom-layout-planner/
 
-Where the built version differs from this spec:
+The numbered sections below are the spec as it was agreed before building. In them, "the current version" means the planner from before that, which was made on claude.ai for one room. `HANDOFF.md` is the owner's own notes and isn't in this repository.
 
-- The walkway warning flags gaps from 1′ up to 2′. Pieces less than 1′ apart count as placed together and are not flagged.
-- The four built-in starting layouts were removed in step 3, not step 4.
-- A window that furniture can't go under gets a 1′ flagged strip in front of it. Door clear zones start 3′ deep.
-- Uploading a file whose room or furniture sizes differ from the stored room creates a separate room marked "(uploaded)".
-- The printed page and the look of the downloaded picture were not checked by the builder.
-- 18 Nov 2026: the separate Room setup screen was removed. The room, its walls, boards, doors, windows and clear zones are all changed on the main screen. Clear zones are attached to a wall item and move with it. Fixtures can no longer be added. Student tables bring their chairs (one per 2½′ of width). `HANDOFF.md` has the details.
-- 26 Dec 2026: no two layouts get the same name; a name that is taken gets a number. The choices under **Show** are kept in the browser.
+## What is different today
 
-This spec describes the version of the planner that colleagues can use for their own classrooms. `HANDOFF.md` describes the current version, which is hard-coded to one room.
+As of 27 Dec 2026, the planner differs from the numbered sections in these ways:
+
+- **One screen (section 4).** The separate Room setup screen was removed on 18 Nov 2026. Walls, boards, doors, windows and clear zones are all changed on the main screen.
+- **Rooms and layouts are one thing (sections 4, 5 and 9).** Since 19 Nov 2026, each layout is a whole plan with its own room, furniture list and furniture. The **Layout** menu switches between them, and everything saves on its own. No two layouts get the same name; a name that is taken gets a number.
+- **First visit (section 5).** People start with a 30′ × 30′ room that has a door, a teacher desk and a single desk, not with the original room.
+- **Walls (section 5).** Corners and walls snap to 1″, not 3″. A new layout is a copy of the open room without its furniture. **Clear** removes everything and starts with a new outline. There is no form for a room's width and length.
+- **Windows (section 5).** A window that furniture can't go under gets a 1′ flagged strip in front of it.
+- **Fixtures (section 5).** They can no longer be added. Those in older layouts can still be moved, resized and deleted.
+- **Clear zones (section 5).** Each one belongs to a door, board, window or other wall item and moves with it. A door's zone starts 3′ deep.
+- **Furniture (sections 6 and 8).** Instead of "comes with a chair", each kind has a number of chairs from 0 to 8. Student tables start with one for every 2½′ of width. How many of each the room has isn't kept, so there is no inventory.
+- **Furniture chart (section 6).** A name that is new in `furniture.csv` is added once to every layout, not only to new rooms. The table in section 6 is the first version of the chart; the file itself has today's.
+- **Holding area (section 7).** This is what the spare strip is called now.
+- **Checks (section 8).** The walkway warning is for gaps from 1′ up to 2′. Pieces less than 1′ apart count as placed together and are not flagged.
+- **Upload (section 9).** A file always opens as a new layout.
+- **Print (section 9).** The heading shows the layout's name, the seat count and the date.
+- **How to use page (section 10).** It has one picture, of the Smart suggestions box.
+- **Automatic layouts (section 12).** **Smart suggestions**, added on 3 Dec 2026, makes up to three layouts from the numbers of furniture people type in.
+- **Show menu.** It turns things on the plan on and off, such as the grid and the wall lengths. The choices are kept in the browser.
+- **Build order (section 13).** The four built-in starting layouts were removed in step 3, not step 4.
+- **Tests (section 14).** Keeping the layout data inside the PNG works in Chrome and Firefox. Safari, real phones and tablets, and printing on paper have not been tested.
 
 ## 1. Goal
 

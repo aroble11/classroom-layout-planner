@@ -1054,7 +1054,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       if (!f || !KINDS[f.kind]) return;
       var a = [num(f.x1), num(f.y1), num(f.x2), num(f.y2)];
       if (a.indexOf(null) >= 0 || (a[0] !== a[2] && a[1] !== a[3])) return;
-      r.features.push({ id: sid(f.id, 'f'), kind: f.kind, label: txt(f.label, f.kind === 'outlet' ? '' : KINDS[f.kind].name), x1: Math.min(a[0], a[2]), y1: Math.min(a[1], a[3]), x2: Math.max(a[0], a[2]), y2: Math.max(a[1], a[3]), under: f.under !== false });
+      /* A label can be emptied on purpose, and then stays empty. Only where there is none at all, the usual name is filled in. */
+      var lb = typeof f.label === 'string' ? txt(f.label, '') : f.kind === 'outlet' ? '' : KINDS[f.kind].name;
+      r.features.push({ id: sid(f.id, 'f'), kind: f.kind, label: lb, x1: Math.min(a[0], a[2]), y1: Math.min(a[1], a[3]), x2: Math.max(a[0], a[2]), y2: Math.max(a[1], a[3]), under: f.under !== false });
     });
     (Array.isArray(o.fixtures) ? o.fixtures : []).forEach(function (f) {
       if (!f) return;

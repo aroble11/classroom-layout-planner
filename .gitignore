@@ -3,3 +3,8 @@ private/
 classroom-planner.html
 HANDOFF.md
 .claude/
+
+# Photos
+*.jpg
+*.jpeg
+*.heic
