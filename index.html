@@ -2056,7 +2056,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (step) step.style.fontSize = r2(Math.min(STEP_PX * vb.w / Math.max(1, Math.floor(w)), Number(step.getAttribute('data-max')))) + 'px';
   }
   var STEP_PX = 32;
-  /* The small Rotate / Duplicate / Delete bar that sits just above the selected furniture. */
+  /* The small Rotate / Duplicate / Edit / Delete bar that sits just above or below the selected furniture. */
   function placeSelBar() {
     var bar = $('selbar'), b = null;
     if (!drag && !drawing) items.forEach(function (it) {
@@ -2074,8 +2074,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var sc = Math.min(r.width / vb.w, r.height / vb.h);
     var ox = r.left - c.left + (r.width - vb.w * sc) / 2, oy = r.top - c.top + (r.height - vb.h * sc) / 2;
     var cx = ox + ((b.x1 + b.x2) / 2 * S - vb.x) * sc, top = oy + (b.y1 * S - vb.y) * sc, bottom = oy + (b.y2 * S - vb.y) * sc;
-    var bw = bar.offsetWidth, bh = bar.offsetHeight, y = top - bh - 10;
-    if (y < 4) y = bottom + 10;
+    var bw = bar.offsetWidth, bh = bar.offsetHeight, seen = Math.max(0, -c.top), y = top - bh - 10;
+    /* Above the piece. If that is out of view, below it. If that is too, because the pieces fill the window, over their top. */
+    if (y < seen + 4) {
+      y = bottom + 10;
+      if (y + bh > window.innerHeight - c.top) y = seen + 4;
+    }
     bar.style.left = Math.round(clamp(cx - bw / 2, 4, Math.max(4, c.width - bw - 4))) + 'px';
     bar.style.top = Math.round(y) + 'px';
   }
@@ -3719,6 +3723,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-panel-close').addEventListener('click', function () { panelOpen = false; renderAll(); });
   function refit() { boxView = null; fitPlan(); placeSelBar(); renderSizeBox(); }
   window.addEventListener('resize', refit);
+  /* The bar stays in view while its piece is. The Edit box doesn't move: someone may be typing in it. */
+  window.addEventListener('scroll', placeSelBar);
   /* The fonts arrive after the plan is drawn, and can change how tall the status bar is. */
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit);
   /* Undo and Redo sit just above the status bar, however tall it is (see .undobar), and the New furniture form just

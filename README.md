@@ -33,6 +33,6 @@ To edit it on GitHub:
 
 The site picks up the change within about ten minutes, the next time each person opens or refreshes the planner.
 
-Each layout keeps its own furniture list, which people change with **+ New furniture** and with the **Edit** button above a selected piece.
+Each layout keeps its own furniture list, which people change with **+ New furniture** and with the **Edit** button next to a selected piece.
 
 If a name contains a comma, put the name in double quotes.
