@@ -1187,7 +1187,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
   (function (o) { Object.keys(o).forEach(function (k) { opts[k] = o[k]; }); })(showKept());
   var warns = [];
-  var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false;
+  var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false, boxView = null;
   var drag = null, pendingDelete = null, pendingTypeDelete = false, issueIds = new Set(), issues = [];
 
   function sync() { if (room) room.draft = { name: room.name, items: clean(items), t: Date.now() }; }
@@ -2086,6 +2086,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var ox = r.left - c.left + (r.width - vb.w * sc) / 2, oy = r.top - c.top + (r.height - vb.h * sc) / 2;
     return { x1: ox + (b.x1 * S - vb.x) * sc, y1: oy + (b.y1 * S - vb.y) * sc, x2: ox + (b.x2 * S - vb.x) * sc, y2: oy + (b.y2 * S - vb.y) * sc, cw: c.width, ch: c.height };
   }
+  /* The part of the canvas that is in view, from the top of the window to the status bar, measured from the top of
+     the canvas. In a low window the canvas goes on below that, because it is as tall as the list on the left. On a
+     phone it can be out of view, or almost. Then all of it counts. */
+  function inView() {
+    var c = $('canvas').getBoundingClientRect(), end = document.querySelector('.statusbar').getBoundingClientRect().top;
+    var v = { top: Math.max(0, -c.top), bottom: Math.min(c.height, end - c.top) };
+    return v.bottom - v.top > 150 ? v : { top: 0, bottom: c.height };
+  }
   /* The furniture the Edit box works on: the selected pieces, if they are all one type. */
   function sizeTarget() {
     var list = items.filter(function (it) { return selected.has(it.id); });
@@ -2135,21 +2143,44 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       b = o;
       rows = [['head', 'Clear zone'], ['len', 'Width', 'sb-w', o.x2 - o.x1], ['len', 'Depth', 'sb-h', o.y2 - o.y1], ['button', 'Delete', 'sb-del']];
     }
+    /* It stays in the part of the canvas that is in view when it opens. Scrolling later doesn't make it jump. */
+    if (bx.getAttribute('data-key') !== key) boxView = null;
     fillBox(bx, key, rows);
     bx.hidden = false;
     if (held) return;
-    var s = screenBox(b), bw = bx.offsetWidth, bh = bx.offsetHeight, x, y;
+    /* Measured in the top left corner. Near the right edge there may be less space than it needs, and at the bottom it
+       may make the page longer, with a scroll bar that shifts everything. */
+    bx.style.left = bx.style.top = '0px';
+    boxView = boxView || inView();
+    var s = screenBox(b), v = boxView, bar = $('selbar'), bw = bx.offsetWidth, bh = bx.offsetHeight, x, y;
+    /* At this height, is all of the box in view, and does it leave the piece uncovered? */
+    function fits(y) { return y >= v.top && y + bh <= v.bottom && (y >= s.y2 || y + bh <= s.y1); }
+    /* Puts the box to the right of x2, or else to the left of x1. Returns false if the canvas has no room there. */
+    function beside(x1, x2) {
+      var at = x2 + 14 + bw <= s.cw - 4 ? x2 + 14 : x1 - 14 - bw;
+      if (at < 4) return false;
+      x = at; y = (s.y1 + s.y2) / 2 - bh / 2;
+      return true;
+    }
     if (line) {
       /* Beside an up-and-down wall, on the inside of the room. */
       x = inw > 0 ? s.x2 + 16 : s.x1 - bw - 16;
       y = (s.y1 + s.y2) / 2 - bh / 2;
     } else {
+      /* Below it, or else above it. */
       x = (s.x1 + s.x2) / 2 - bw / 2;
       y = s.y2 + 14;
-      if (y + bh > s.ch - 4) y = s.y1 - bh - 14;
+      if (y + bh > s.ch - 4) y = Math.max(4, s.y1 - bh - 14);
+      /* If it doesn't fit there: beside it and the bar with the buttons, or else above it, or else right beside it.
+         If it fits nowhere, it is only moved into view. */
+      if (!fits(y) && (bar.hidden || !beside(Math.min(s.x1, bar.offsetLeft), Math.max(s.x2, bar.offsetLeft + bar.offsetWidth)))) {
+        var up = Math.max(v.top + 4, s.y1 - bh - 14);
+        if (fits(up)) y = up;
+        else beside(s.x1, s.x2);
+      }
     }
     bx.style.left = Math.round(clamp(x, 4, Math.max(4, s.cw - bw - 4))) + 'px';
-    bx.style.top = Math.round(clamp(y, 4, Math.max(4, s.ch - bh - 4))) + 'px';
+    bx.style.top = Math.round(clamp(y, v.top + 4, Math.max(v.top + 4, v.bottom - bh - 4))) + 'px';
   }
   /* Puts the rows in the box. While it is open for the same thing, a row that is already there is updated,
      not made again. So the box being typed in, or the one Tab or a click is about to move to, stays put. */
@@ -3686,7 +3717,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* The Details panel (checks and the selected piece) is closed until asked for. */
   $('btn-checks').addEventListener('click', function () { panelOpen = !panelOpen; renderAll(); });
   $('btn-panel-close').addEventListener('click', function () { panelOpen = false; renderAll(); });
-  function refit() { fitPlan(); placeSelBar(); renderSizeBox(); }
+  function refit() { boxView = null; fitPlan(); placeSelBar(); renderSizeBox(); }
   window.addEventListener('resize', refit);
   /* The fonts arrive after the plan is drawn, and can change how tall the status bar is. */
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit);
