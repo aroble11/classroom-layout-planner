@@ -1176,7 +1176,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   var room = null, items = [];
   var selected = new Set(), undoStack = [], redoStack = [];
   var ssel = null, sUndo = [], sRedo = [], hist = [], histRedo = [], drawing = null, vbLock = null;
-  var opts = { snap: true, grid: true, zones: true, gaps: true, align: true, walls: true };
+  /* What is ticked under Show. The choices made are kept in this browser, for every layout. */
+  var SHOW_KEY = 'classroom-planner-show', opts = { snap: true, grid: true, zones: true, gaps: true, align: true, walls: true };
+  function showKept() {
+    var o = Object(readLS(SHOW_KEY)), out = {};
+    Object.keys(opts).forEach(function (k) { if (typeof o[k] === 'boolean') out[k] = o[k]; });
+    return out;
+  }
+  (function (o) { Object.keys(o).forEach(function (k) { opts[k] = o[k]; }); })(showKept());
   var warns = [];
   var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false;
   var drag = null, pendingDelete = null, pendingTypeDelete = false, issueIds = new Set(), issues = [];
@@ -1358,18 +1365,19 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function isSpare(b) { return b.y1 >= spareLine(); }
   function isRound(it) { return TYPES[it.t].shape === 'round'; }
   function shapeOf(it) { return { b: box(it), round: isRound(it) }; }
-  function inRoom(b, round) {
+  /* Whether the middle of a piece is inside the walls, and no wall runs through it. */
+  function inRoom(b, round) { return pointIn((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2, room.outline) && !onWall(b, round); }
+  function onWall(b, round) {
     var o = room.outline, cx = (b.x1 + b.x2) / 2, cy = (b.y1 + b.y2) / 2;
-    if (!pointIn(cx, cy, o)) return false;
     if (round) {
       var rad = (b.x2 - b.x1) / 2;
-      return !edges(o).some(function (e) {
+      return edges(o).some(function (e) {
         var along = e.horiz ? cx : cy, across = e.horiz ? cy : cx;
         var da = along < e.lo ? e.lo - along : along > e.hi ? along - e.hi : 0, dc = Math.abs(across - e.c);
         return Math.sqrt(da * da + dc * dc) < rad - E;
       });
     }
-    return !edges(o).some(function (e) {
+    return edges(o).some(function (e) {
       return e.horiz ? (e.c > b.y1 + E && e.c < b.y2 - E && e.lo < b.x2 - E && e.hi > b.x1 + E)
         : (e.c > b.x1 + E && e.c < b.x2 - E && e.lo < b.y2 - E && e.hi > b.y1 + E);
     });
@@ -1839,19 +1847,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     } else if (d.cur) s += '<circle class="drawpt" cx="' + P(d.cur[0]) + '" cy="' + P(d.cur[1]) + '" r="3.5"/>';
     return s;
   }
+  /* Two pieces in a message: "CTE Desk and Chair", "CTE Desk and another CTE Desk". mid is what goes between them. */
+  function twoNames(a, mid, b) { var x = TYPES[a.t].name, y = TYPES[b.t].name; return x + mid + (x === y ? 'another ' : '') + y; }
   function computeIssues() {
     issues = []; issueIds = new Set();
     var live = [], zones = allZones(), fixes = room.fixtures;
     items.forEach(function (it) {
       var sh = shapeOf(it), nm = TYPES[it.t].name;
       if (isSpare(sh.b)) return;
-      if (!inRoom(sh.b, sh.round)) issues.push({ ids: [it.id], text: nm + ' is partly outside the room' });
+      if (!inRoom(sh.b, sh.round)) issues.push({ ids: [it.id], text: nm + (onWall(sh.b, sh.round) ? ' is partly' : ' is') + ' outside the room' });
       zones.forEach(function (z) { if (hit(sh, { b: z })) issues.push({ ids: [it.id], text: nm + ' is in a clear zone (' + z.label + ')' }); });
       fixes.forEach(function (f) { if (hit(sh, { b: fixBox(f) })) issues.push({ ids: [it.id], text: nm + ' overlaps ' + f.name }); });
       live.push({ it: it, sh: sh });
     });
     for (var i = 0; i < live.length; i++) for (var j = i + 1; j < live.length; j++) {
-      if (hit(live[i].sh, live[j].sh)) issues.push({ ids: [live[i].it.id, live[j].it.id], text: TYPES[live[i].it.t].name + ' overlaps ' + TYPES[live[j].it.t].name.toLowerCase() });
+      if (hit(live[i].sh, live[j].sh)) issues.push({ ids: [live[i].it.id, live[j].it.id], text: twoNames(live[i].it, ' overlaps ', live[j].it) });
     }
     issues.forEach(function (x) { x.ids.forEach(function (id) { issueIds.add(id); }); });
     computeWarns(live);
@@ -1859,7 +1869,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* Tight walkways. Pieces closer than TOGETHER (1′) count as one group, such as a table and its chairs,
      because nobody walks through a gap that small. A gap of at least TOGETHER but under WALKWAY (2′)
      between two groups, or between a group and a wall or fixture, is reported once, at its narrowest.
-     A group with any piece closer than TOGETHER to a wall counts as being against that wall. */
+     A group with any piece closer than TOGETHER to a wall counts as being against that wall.
+     Gaps are rounded (r2), or one of exactly 2′ can come out as 1.9999999′ and be reported. */
   function computeWarns(live) {
     warns = [];
     var n = live.length, grp = [], i, j, found = {};
@@ -1868,8 +1879,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     function gap(a, b) {
       var ox = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1), oy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
       if (ox > 0.1 && oy > 0.1) return 0;
-      if (ox > 0.1) return -oy;
-      if (oy > 0.1) return -ox;
+      if (ox > 0.1) return r2(-oy);
+      if (oy > 0.1) return r2(-ox);
       return null;
     }
     var gaps = [];
@@ -1882,17 +1893,17 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     gaps.forEach(function (x) {
       var a = top(x.i), b = top(x.j);
       if (a === b) return;
-      keep(Math.min(a, b) + '-' + Math.max(a, b), x.g, [live[x.i].it.id, live[x.j].it.id], TYPES[live[x.i].it.t].name + ' and ' + TYPES[live[x.j].it.t].name.toLowerCase());
+      keep(Math.min(a, b) + '-' + Math.max(a, b), x.g, [live[x.i].it.id, live[x.j].it.id], twoNames(live[x.i].it, ' and ', live[x.j].it));
     });
     live.forEach(function (x, k) {
       if (!inRoom(x.sh.b, x.sh.round)) return;
       gapsFor(x.it).forEach(function (gp, d) {
-        var len = gp.v ? gp.y2 - gp.y1 : gp.x2 - gp.x1;
+        var len = r2(gp.v ? gp.y2 - gp.y1 : gp.x2 - gp.x1);
         if (gp.to && len < WALKWAY) keep(top(k) + (gp.v ? 'v' : 'h') + (gp.v ? gp.y1 < x.sh.b.y1 : gp.x1 < x.sh.b.x1) + gp.to, len, [x.it.id], TYPES[x.it.t].name + ' and ' + gp.to);
       });
     });
     warns = Object.keys(found).map(function (k) { return found[k]; }).filter(function (w) { return w.g >= TOGETHER; }).sort(function (a, b) { return a.g - b.g; })
-      .map(function (w) { return { ids: w.ids, g: w.g, text: 'Tight walkway: ' + fmt(w.g) + ' between ' + w.text }; });
+      .map(function (w) { return { ids: w.ids, g: w.g, text: 'Tight walkway: ' + (fmt(w.g) === fmt(WALKWAY) ? 'just under ' : '') + fmt(w.g) + ' between ' + w.text }; });
   }
   /* Furniture with "teacher" in its name is the teacher's. */
   function forTeacher(T) { return /teacher/i.test(T.name); }
@@ -1927,12 +1938,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     function checkRow(x, cls) {
       var li = document.createElement('li'), b = document.createElement('button');
       if (cls) li.className = cls;
-      b.type = 'button'; b.textContent = x.text; b.title = 'Select these pieces';
+      b.type = 'button'; b.textContent = x.text; b.title = x.ids.length > 1 ? 'Select these pieces' : 'Select this piece';
       b.addEventListener('click', function () { ssel = null; selected = new Set(x.ids); renderAll(); });
       li.appendChild(b); ck.appendChild(li);
     }
     function moreRow(k) { var m = document.createElement('li'); m.className = 'more'; m.textContent = '+' + k + ' more'; ck.appendChild(m); }
-    if (!issues.length && !warns.length) ck.innerHTML = '<li class="ok">No overlaps, the clear zones are empty, and walkways are at least 2′ wide.</li>';
+    if (!issues.length && !warns.length) ck.innerHTML = '<li class="ok">No overlaps, the clear zones are empty, and walkways are at least 2′ wide. Gaps under 1′ don\'t count as walkways.</li>';
     else {
       issues.slice(0, 10).forEach(function (x) { checkRow(x, ''); });
       if (issues.length > 10) moreRow(issues.length - 10);
@@ -1946,7 +1957,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       var it = find(Array.from(selected)[0]); var b = box(it), T = TYPES[it.t];
       var facing = T.cls === 'chr' ? '<span>Student faces the ' + ['top', 'right', 'bottom', 'left'][it.r] + ' of the plan</span>' : '';
       si.innerHTML = '<strong>' + esc(T.name) + '</strong><span class="mono">' + (T.shape === 'round' ? fmtFine(T.w) + ' across' : fmtFine(b.x2 - b.x1) + ' × ' + fmtFine(b.y2 - b.y1)) + '</span>' +
-        (isSpare(b) ? '<span class="muted">In the spare area</span>' : '<span class="mono">' + fmt(b.x1) + ' from the left edge · ' + fmt(b.y1) + ' from the top edge</span>') + facing +
+        (isSpare(b) ? '<span class="muted">In the holding area</span>' : '<span class="mono">' + fmt(b.x1) + ' from the left edge · ' + fmt(b.y1) + ' from the top edge</span>') + facing +
         (opts.gaps && !isSpare(b) ? '<span class="muted">Orange lines show the open space to the nearest piece or wall.</span>' : '');
     } else {
       var c = {}; selected.forEach(function (id) { var x = find(id); if (x) c[x.t] = (c[x.t] || 0) + 1; });
@@ -1997,7 +2008,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     ORDER.forEach(function (t, i) {
       var T = TYPES[t], c = ab.children[i].children, add = c[0], minus = c[1], ct = c[2], plus = c[3];
-      var tip = (T.chairs ? 'Adds this with ' + (T.chairs === 1 ? 'a chair' : T.chairs + ' chairs') + '. ' : '') + counts[t] + ' in the room' + (spare[t] ? ', ' + spare[t] + ' spare' : '');
+      var tip = (T.chairs ? 'Adds this with ' + (T.chairs === 1 ? 'a chair' : T.chairs + ' chairs') + '. ' : '') + counts[t] + ' in the room' + (spare[t] ? ', ' + spare[t] + ' in the holding area' : '');
       add.title = tip; add.setAttribute('aria-label', 'Add ' + T.name);
       add.children[0].className = 'swatch ' + GROUPS[T.cls].sw; add.children[1].textContent = T.name;
       minus.setAttribute('aria-label', 'Remove one ' + T.name); minus.disabled = !counts[t];
@@ -2194,7 +2205,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       v = v.trim().slice(0, 40);
       if (T && !v) return;
       sCommit();
-      if (T) { nameGone(T.name); T.name = v; } else if (ssel.k === 'feature') o.label = v; else if (v) o.name = v;
+      if (T) { if (v !== T.name) { nameGone(T.name); T.name = v; } }
+      else if (ssel.k === 'feature') o.label = v;
+      else if (v) o.name = v;
       changed();
     } else if (id === 'sb-all') sizeAll = el.checked;
     else if (id === 'sb-cls') { sCommit(); setType(T, v, T.shape, T.w, T.h); useTypes(); changed(); }
@@ -2208,7 +2221,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     } else if (id === 'sb-chairs') {
       var n = Math.round(Number(v));
       if (!isFinite(n) || n < 0 || n > 8) { setStatus('Enter a number of chairs from 0 to 8.'); return; }
-      sCommit(); T.hand = T.chairs = n; changed();
+      sCommit(); if (n !== T.chairs) T.hand = T.chairs = n; changed();
       setStatus('Each new ' + T.name + ' now comes with ' + (n === 0 ? 'no chairs' : n === 1 ? 'one chair' : n + ' chairs') + '. Pieces already in the room are unchanged.');
     } else if (id === 'sb-under') { sCommit(); o.under = el.checked; changed(); }
     else if (id === 'sb-keep') {
@@ -2333,9 +2346,17 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }, true);
   });
   function goesOn(k) { return pressing === 2 && pressStep && hist[hist.length - 1] === k; }
-  function pushF(before) { if (goesOn('f')) return; undoStack.push(before); mark('f'); }
-  function commit() { pushF(snapshot()); }
-  function changed() { saveStore(); renderAll(); }
+  /* Only something that really changed is a step, or the next Undo would seem to do nothing. So commit and sCommit just
+     remember how things were (prior). changed, which follows each of them, makes that a step if things are different now. */
+  var prior = null;
+  function pushF(before) { if (goesOn('f') || before === snapshot()) return; undoStack.push(before); mark('f'); }
+  function commit() { prior = { f: snapshot() }; }
+  function changed() {
+    var p = prior;
+    prior = null;
+    if (p) { if (p.f) pushF(p.f); else pushS(p.s); }
+    saveStore(); renderAll();
+  }
   function restore(json) {
     items = JSON.parse(json).filter(function (it) { return TYPES[it.t]; });
     items.forEach(function (it) { var n = parseInt(String(it.id).slice(1), 10); if (n >= uid) uid = n + 1; });
@@ -2461,11 +2482,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (!pick) return;
     commit();
     items = items.filter(function (x) { return x !== pick; }); selected.delete(pick.id); changed();
-    setStatus('Removed one ' + TYPES[t].name.toLowerCase() + '. Undo brings it back.');
+    setStatus('Removed one ' + TYPES[t].name + '. Undo brings it back.');
   }
+  /* A round or square piece on its own looks the same when it is turned, unless it is a chair, which has a back. */
+  function turnless(T) { return T.cls !== 'chr' && (T.shape === 'round' || (T.shape === 'rect' && T.w === T.h)); }
   function rotateSel() {
-    if (!selected.size) return; commit();
     var sel = items.filter(function (it) { return selected.has(it.id); });
+    if (!sel.length || (sel.length === 1 && turnless(TYPES[sel[0].t]))) return;
+    commit();
     var bx = sel.map(box), gx = (Math.min.apply(null, bx.map(function (b) { return b.x1; })) + Math.max.apply(null, bx.map(function (b) { return b.x2; }))) / 2;
     var gy = (Math.min.apply(null, bx.map(function (b) { return b.y1; })) + Math.max.apply(null, bx.map(function (b) { return b.y2; }))) / 2;
     sel.forEach(function (it) {
@@ -2494,8 +2518,14 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
 
   /* ---------- changing the room ---------- */
   function roomSnap() { sync(); return JSON.stringify(room); }
-  function pushS(before, kind) { kind = kind || 's'; if (goesOn(kind)) return; sUndo.push(before); mark(kind); }
-  function sCommit() { pushS(roomSnap()); }
+  /* Whether the room and its furniture are still as in this copy (a text from roomSnap), whenever it was made. */
+  function sameRoom(json) { sync(); room.draft.t = JSON.parse(json).draft.t; return JSON.stringify(room) === json; }
+  function pushS(before, kind) {
+    kind = kind || 's';
+    if (goesOn(kind) || (kind === 's' && sameRoom(before))) return;
+    sUndo.push(before); mark(kind);
+  }
+  function sCommit() { prior = { s: roomSnap() }; }
   function sRestore(json) {
     var r = JSON.parse(json), i = store.rooms.indexOf(room);
     /* The layout's name isn't part of a step. It keeps the one it has now, which may be newer than the step. */
@@ -2611,7 +2641,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     room.features.push(f);
     if (kind === 'door') { room.zones.push({ id: newId('z'), label: 'Keep clear', x1: 0, y1: 0, x2: 0, y2: 0, door: f.id, auto: false, depth: 3, pre: 0, post: 0 }); refreshZones(); }
     ssel = { k: 'feature', id: f.id }; changed();
-    setStatus('Added a ' + KINDS[kind].name.toLowerCase() + '. Drag it along the walls to where it belongs.');
+    setStatus('Added ' + (kind === 'outlet' ? 'an outlet' : kind === 'other' ? 'an item' : 'a ' + KINDS[kind].name.toLowerCase()) + '. Drag it along the walls to where it belongs.');
   }
   function deleteSetupSel() {
     if (!ssel || ssel.k === 'wall') return;
@@ -2631,16 +2661,22 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       sCommit();
       var oldMaxY = RB().maxY, note;
       shiftFeatures(featuresOn(o), o.horiz, d);
-      room.outline = out; note = afterOutline(oldMaxY); ssel = null; changed();
+      /* There are as many walls as before, so this one keeps its number and stays selected for the next press. */
+      room.outline = out; note = afterOutline(oldMaxY); changed();
       if (note) setStatus(note.trim());
       return;
     }
-    sCommit();
     if (ssel.k === 'feature') {
+      /* Boards, doors and windows only go along their wall. */
       var along = fHoriz(o) ? dx : dy, e = nearestEdge({ x: (o.x1 + o.x2) / 2, y: (o.y1 + o.y2) / 2 });
+      if (!along) return;
+      sCommit();
       placeOnEdge(o, e, (fHoriz(o) ? (o.x1 + o.x2) / 2 : (o.y1 + o.y2) / 2) + along, fLen(o)); refreshZones();
-    } else if (ssel.k === 'fixture') { o.x = r2(o.x + dx); o.y = r2(o.y + dy); }
-    else { o.x1 = r2(o.x1 + dx); o.x2 = r2(o.x2 + dx); o.y1 = r2(o.y1 + dy); o.y2 = r2(o.y2 + dy); }
+    } else {
+      sCommit();
+      if (ssel.k === 'fixture') { o.x = r2(o.x + dx); o.y = r2(o.y + dy); }
+      else { o.x1 = r2(o.x1 + dx); o.x2 = r2(o.x2 + dx); o.y1 = r2(o.y1 + dy); o.y2 = r2(o.y2 + dy); }
+    }
     changed();
   }
 
@@ -2705,10 +2741,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   }
 
   /* layouts */
-  function uniqueName(base) {
-    base = String(base).slice(0, 56);
-    var n = base, i = 2;
-    while (store.rooms.some(function (r) { return r.name === n; })) n = base + ' ' + (i++);
+  /* No two layouts get the same name: one that is taken gets a number after it. me is the layout the name is for,
+     if it is in the list already. */
+  function uniqueName(base, me) {
+    var n = String(base).trim().slice(0, 60), i = 2;
+    base = n.slice(0, 56).trim();
+    while (store.rooms.some(function (r) { return r !== me && r.name === n; })) n = base + ' ' + (i++);
     return n;
   }
   /* A new layout keeps this layout's room (walls, boards, doors, windows, furniture list) with an empty floor. */
@@ -3436,14 +3474,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var d = drag, note = '';
     drag = null; vbLock = null;
     if (d.moved) {
-      pushS(d.before);
       if (d.kind === 'wall') {
         var before = JSON.parse(d.base).length;
         room.outline = cleanOutline(room.outline);
         note = afterOutline(d.oldMaxY);
         if (room.outline.length !== before) ssel = null;
       } else if (d.kind === 'feature' || d.kind === 'fend') refreshZones();
-      saveStore();
+      pushS(d.before); saveStore();
       if (note) setStatus(note.trim());
     }
     renderAll();
@@ -3605,15 +3642,31 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-redo').addEventListener('click', redo);
   ['snap', 'grid', 'zones', 'gaps', 'align', 'walls'].forEach(function (k) {
     var el = $('opt-' + k); el.checked = opts[k];
-    el.addEventListener('change', function () { opts[k] = el.checked; renderAll(); });
+    el.addEventListener('change', function () {
+      /* Kept along with the choices there are now, which another tab may have made. */
+      var o = showKept();
+      opts[k] = o[k] = el.checked;
+      try { localStorage.setItem(SHOW_KEY, JSON.stringify(o)); } catch (e) { /* it lasts until the page is refreshed */ }
+      renderAll();
+    });
   });
-  /* Typing in Layout name renames the layout as you go. */
+  /* Typing in Layout name renames the layout as you go. If the name is taken, the layout gets it with a number. The
+     box shows that once the person is done typing, and nameNote says why. */
+  var nameNote = '';
   nameInput.addEventListener('input', function () {
-    var v = nameInput.value.trim().slice(0, 60);
+    var v = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 60);
+    nameNote = '';
     if (!v) return;
-    room.name = v; saveStore(); renderChrome();
+    room.name = uniqueName(v, room);
+    if (room.name !== v) nameNote = 'Another layout is already called "' + v + '", so this one is now "' + room.name + '".';
+    saveStore(); renderChrome();
   });
-  nameInput.addEventListener('change', function () { if (!nameInput.value.trim()) nameInput.value = room.name; });
+  function nameDone() {
+    if (nameInput.value === room.name) return;
+    nameInput.value = room.name;
+    if (nameNote) setStatus(nameNote);
+  }
+  nameInput.addEventListener('change', nameDone);
   nameInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btn-save').click(); });
   $('room-pick').addEventListener('change', function (e) {
     var v = e.target.value;
@@ -3782,10 +3835,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* Everything saves on its own as you work. Save is there for peace of mind: it saves at once and says so, or
      says why it couldn't. */
   function saveNow() {
-    var nm = (nameInput.value || '').trim().slice(0, 60) || room.name;
-    room.name = nm; nameInput.value = nm;
+    nameDone();
+    var why = nameNote && statusEl.textContent === nameNote;
     saveStore(); renderChrome();
-    setStatus(unsaved ? whyUnsaved() : 'Saved "' + nm + '" in this browser. Changes also save on their own as you work.');
+    setStatus(unsaved ? whyUnsaved() : why ? 'Saved. ' + nameNote : 'Saved "' + room.name + '" in this browser. Changes also save on their own as you work.');
   }
   $('btn-save').addEventListener('click', saveNow);
   $('btn-unsaved').addEventListener('click', function () { if (unsaved === 'damaged') showDamaged(); else saveNow(); });
@@ -3883,8 +3936,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     c.insertBefore(st, c.firstChild);
     return new XMLSerializer().serializeToString(c);
   }
+  /* A file is named after its layout: with the letters (of any language) and numbers in the name, _ and -. */
+  var NOT_IN_FILE = /[^A-Za-z0-9 _-]+/g;
+  try { NOT_IN_FILE = new RegExp('[^\\p{L}\\p{M}\\p{N} _-]+|[\\u20D0-\\u20FF\\uFE00-\\uFE0F]+', 'gu'); } catch (e) { /* an old browser: only A to Z */ }
   function fileName(nm) {
-    var base = nm.replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-');
+    var base = (nm.normalize ? nm.normalize('NFC') : nm).replace(/\s+/g, ' ').replace(NOT_IN_FILE, '').trim().replace(/ +/g, '-');
     return (base || 'classroom-layout') + '.png';
   }
   function saveFile(blob, fn) {
