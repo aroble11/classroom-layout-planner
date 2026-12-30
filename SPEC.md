@@ -18,6 +18,7 @@ As of 27 Dec 2026, the planner differs from the numbered sections in these ways:
 - **Furniture (sections 6 and 8).** Instead of "comes with a chair", each kind has a number of chairs from 0 to 8. Student tables start with one for every 2½′ of width. How many of each the room has isn't kept, so there is no inventory.
 - **Furniture chart (section 6).** A name that is new in `furniture.csv` is added once to every layout, not only to new rooms. The table in section 6 is the first version of the chart; the file itself has today's.
 - **Holding area (section 7).** This is what the spare strip is called now.
+- **Phones, tablets and narrow windows (section 7).** The plan comes first and stays in view while the lists scroll below it. On a phone held sideways, the lists are on the left. On a phone, most of the buttons at the top are behind **More**. A finger on empty floor scrolls the page. To select several pieces, people hold it still for half a second, then drag. Walls, boards, doors and windows need a tap before a finger can drag them.
 - **Checks (section 8).** The walkway warning is for gaps from 1′ up to 2′. Pieces less than 1′ apart count as placed together and are not flagged.
 - **Upload (section 9).** A file always opens as a new layout.
 - **Print (section 9).** The heading shows the layout's name, the seat count and the date.

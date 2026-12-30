@@ -167,7 +167,7 @@ button.danger.confirm { background: var(--danger); color: var(--surface); border
 .toggles input { accent-color: var(--accent); margin: 0; }
 .work { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 .canvas { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; min-width: 0; }
-#plan { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+#plan { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hint { margin: 6px 6px 2px; font-size: 12px; color: var(--muted); }
 kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg); }
 .panel { display: flex; flex-direction: column; gap: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; }
@@ -218,7 +218,6 @@ kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid var(--li
 .dimtxt { fill: var(--dim); font-family: var(--font-mono) !important; font-size: 10px; font-weight: 500; }
 .scale line { stroke: var(--muted); stroke-width: 1; }
 .scale text { fill: var(--muted); font-size: 10px; font-family: var(--font-mono) !important; }
-@media (max-width: 900px) { .work { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { h1 { font-size: 22px; } .toolbar { padding: 10px; gap: 10px 14px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 /* rooms and room setup */
@@ -248,8 +247,8 @@ body { padding: 0; }
 #room-pick { width: 160px; }
 .spacer { flex: 1; }
 button.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.statusbar .helplink { font-size: 13px; text-decoration: none; white-space: nowrap; }
-.statusbar .helplink:hover { text-decoration: underline; }
+.helplink { font-size: 13px; text-decoration: none; white-space: nowrap; }
+.helplink:hover { text-decoration: underline; }
 #layout-name { width: 150px; }
 .drop { position: relative; align-self: flex-end; }
 .dropmenu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; display: flex; flex-direction: column; gap: 2px; padding: 6px; min-width: 170px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16); }
@@ -310,15 +309,6 @@ button.primary { background: var(--ink); color: var(--surface); border-color: va
 .chk.has::before { background: var(--dim); }
 .chk.bad::before { background: var(--danger); }
 .hint:empty { display: none; }
-@media (max-width: 900px) {
-  .work, .work.has-panel, .work.is-drawing { grid-template-columns: minmax(0, 1fr); }
-  .rail { border-right: none; border-bottom: 1px solid var(--line); }
-  .flist { flex-direction: row; flex-wrap: wrap; gap: 6px; }
-  .frow { border: 1px solid var(--line); padding: 0 5px 0 0; }
-  .flist .fname { flex: none; padding: 6px 4px 6px 9px; }
-  .panel { border-width: 1px 0 0; }
-  .canvas { padding: 10px; }
-}
 .helplink { color: var(--accent); font-weight: 600; }
 .guide { stroke: var(--window); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 .checks li.warn button { background: color-mix(in srgb, var(--dim) 18%, transparent); }
@@ -400,12 +390,12 @@ button.danger { color: var(--danger); }
 #btn-download { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'%2F%3E%3Cpath%20d%3D'm7%2010%205%205%205-5'%2F%3E%3Cpath%20d%3D'M12%2015V3'%2F%3E%3C%2Fsvg%3E"); } #btn-upload { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%2015v4a2%202%200%200%201-2%202H5a2%202%200%200%201-2-2v-4'%2F%3E%3Cpath%20d%3D'm17%208-5-5-5%205'%2F%3E%3Cpath%20d%3D'M12%203v12'%2F%3E%3C%2Fsvg%3E"); } #btn-print { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%209V2h12v7'%2F%3E%3Cpath%20d%3D'M6%2018H4a2%202%200%200%201-2-2v-5a2%202%200%200%201%202-2h16a2%202%200%200%201%202%202v5a2%202%200%200%201-2%202h-2'%2F%3E%3Crect%20x%3D'6'%20y%3D'14'%20width%3D'12'%20height%3D'8'%20rx%3D'1'%2F%3E%3C%2Fsvg%3E"); }
 #btn-undo { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%207v6h6'%2F%3E%3Cpath%20d%3D'M21%2017a9%209%200%200%200-15-6.7L3%2013'%2F%3E%3C%2Fsvg%3E"); } #btn-redo { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%207v6h-6'%2F%3E%3Cpath%20d%3D'M3%2017a9%209%200%200%201%2015-6.7l3%202.7'%2F%3E%3C%2Fsvg%3E"); } #btn-rotate { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M21%202v6h-6'%2F%3E%3Cpath%20d%3D'M21%2013a9%209%200%201%201-3-7.7L21%208'%2F%3E%3C%2Fsvg%3E"); }
 #btn-dup { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Crect%20x%3D'9'%20y%3D'9'%20width%3D'13'%20height%3D'13'%20rx%3D'2'%2F%3E%3Cpath%20d%3D'M5%2015H4a2%202%200%200%201-2-2V4a2%202%200%200%201%202-2h9a2%202%200%200%201%202%202v1'%2F%3E%3C%2Fsvg%3E"); } #btn-size { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%2021v-7'%2F%3E%3Cpath%20d%3D'M4%2010V3'%2F%3E%3Cpath%20d%3D'M12%2021v-9'%2F%3E%3Cpath%20d%3D'M12%208V3'%2F%3E%3Cpath%20d%3D'M20%2021v-5'%2F%3E%3Cpath%20d%3D'M20%2012V3'%2F%3E%3Cpath%20d%3D'M1%2014h6'%2F%3E%3Cpath%20d%3D'M9%208h6'%2F%3E%3Cpath%20d%3D'M17%2016h6'%2F%3E%3C%2Fsvg%3E"); } #btn-del { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M3%206h18'%2F%3E%3Cpath%20d%3D'M19%206v14a2%202%200%200%201-2%202H7a2%202%200%200%201-2-2V6'%2F%3E%3Cpath%20d%3D'M8%206V4a2%202%200%200%201%202-2h4a2%202%200%200%201%202%202v2'%2F%3E%3C%2Fsvg%3E"); }
-#seats { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'%2F%3E%3Ccircle%20cx%3D'9'%20cy%3D'7'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M22%2021v-2a4%204%200%200%200-3-3.87'%2F%3E%3Cpath%20d%3D'M16%203.13a4%204%200%200%201%200%207.75'%2F%3E%3C%2Fsvg%3E"); } .statusbar .helplink { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'10'%2F%3E%3Cpath%20d%3D'M9.1%209a3%203%200%200%201%205.8%201c0%202-3%203-3%203'%2F%3E%3Cpath%20d%3D'M12%2017h.01'%2F%3E%3C%2Fsvg%3E"); }
+#seats { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M16%2021v-2a4%204%200%200%200-4-4H6a4%204%200%200%200-4%204v2'%2F%3E%3Ccircle%20cx%3D'9'%20cy%3D'7'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M22%2021v-2a4%204%200%200%200-3-3.87'%2F%3E%3Cpath%20d%3D'M16%203.13a4%204%200%200%201%200%207.75'%2F%3E%3C%2Fsvg%3E"); } .helplink { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'10'%2F%3E%3Cpath%20d%3D'M9.1%209a3%203%200%200%201%205.8%201c0%202-3%203-3%203'%2F%3E%3Cpath%20d%3D'M12%2017h.01'%2F%3E%3C%2Fsvg%3E"); }
 #btn-download::before, #btn-upload::before, #btn-print::before, #btn-undo::before, #btn-redo::before,
-#btn-rotate::before, #btn-dup::before, #btn-size::before, #btn-del::before, #seats::before, .statusbar .helplink::before {
+#btn-rotate::before, #btn-dup::before, #btn-size::before, #btn-del::before, #seats::before, .helplink::before {
   content: ""; width: 14px; height: 14px; flex: none; background: currentColor;
   -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
-#seats, .statusbar .helplink { display: inline-flex; align-items: center; gap: 6px; }
+#seats, .helplink { display: inline-flex; align-items: center; gap: 6px; }
 /* rail: name, then − count + joined into one control */
 .frow { gap: 0; padding-right: 6px; border-radius: 10px; transition: background-color .15s; }
 .frow:hover { background: var(--row-hover); }
@@ -458,7 +448,7 @@ button.danger { color: var(--danger); }
 .dimbg { rx: 4px; }
 /* floating menus, selection bar and Edit box */
 .dropmenu, .selbar, .sizebox { background: var(--float); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-color: var(--float-line); border-radius: 12px; box-shadow: var(--float-shadow); }
-.selbar { padding: 4px; gap: 2px; }
+.selbar { padding: 4px; gap: 2px; transform-origin: 0 0; }
 .selbar button, .dropmenu button { background: none; border-color: transparent; box-shadow: none; border-radius: 8px; }
 .selbar button { color: var(--float-ink); }
 .selbar button.danger { color: var(--danger); }
@@ -473,7 +463,7 @@ button.danger { color: var(--danger); }
 .chk::before, .chk.has::before, .chk.bad::before { background: var(--dot); box-shadow: var(--dot-fx) color-mix(in srgb, var(--dot) var(--dot-mix), transparent); }
 .chk:hover:not(:disabled) { background: var(--ok); border-color: transparent; filter: brightness(var(--chip-hover)); }
 .chk.has:hover:not(:disabled) { background: var(--has); } .chk.bad:hover:not(:disabled) { background: var(--bad); }
-.statusbar .helplink { color: var(--accent); }
+.helplink { color: var(--accent); }
 /* the Clear button: red text on a light red tint so it stands out from the other room tools */
 .topbar .btns #btn-clear { color: var(--danger); font-weight: 600; background: color-mix(in srgb, var(--danger) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 28%, transparent); }
 .topbar .btns #btn-clear:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
@@ -513,6 +503,106 @@ button.danger { color: var(--danger); }
 .themebtn::before { content: ""; width: 14px; height: 14px; flex: none; background: currentColor; -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }
 .themebtn[data-to="dark"] { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%203a6%206%200%200%200%209%209%209%209%200%201%201-9-9Z'%2F%3E%3C%2Fsvg%3E"); }
 .themebtn[data-to="light"] { --i: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'4'%2F%3E%3Cpath%20d%3D'M12%202v2M12%2020v2M4.93%204.93l1.41%201.41M17.66%2017.66l1.41%201.41M2%2012h2M20%2012h2M6.34%2017.66l-1.41%201.41M19.07%204.93l-1.41%201.41'%2F%3E%3C%2Fsvg%3E"); }
+/* ---------- Phones, tablets and narrow windows ----------
+   arrange() gives .app these names. stack: in a narrow window the plan comes first and stays in view while the rest
+   scrolls below it. side: on a phone held sideways the plan is on the right and everything else on the left. compact:
+   on a phone, held either way, the top is short and the bottom bar has one line. Printing uses none of this. */
+#btn-more, #morelinks:empty { display: none; }
+@media screen {
+  /* The plan is as wide as the window. This keeps the room for a scroll bar free, so that the plan still fits when one appears. */
+  :root:has(.stack, .side) { scrollbar-gutter: stable; }
+  .stack .work { display: flex; flex-direction: column; }
+  .stack .canvas { order: -3; position: sticky; top: 0; z-index: 5; padding: 10px; background-color: var(--bg); border-bottom: 1px solid var(--bar-line); }
+  .stack .sizebox { order: -2; }
+  .stack .panel { order: -1; border-width: 0 0 1px; }
+  .stack .rail { border-right: none; }
+  .stack:not(.compact) .flist { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .stack:not(.compact) .frow { border: 1px solid var(--line); }
+  .stack:not(.compact) .flist .fname { flex: none; padding: 6px 4px 6px 9px; }
+  /* (The insets keep everything clear of a phone's camera and rounded corners.) */
+  .side { --left: clamp(250px, 40%, 300px); display: grid; grid-template: auto auto auto 1fr auto / var(--left) minmax(0, 1fr); padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+  .side .work { display: contents; }
+  .side .topbar { grid-area: 1 / 1; box-shadow: none; border-right: 1px solid var(--bar-line); }
+  .side .toolbar, .side .sizebox { grid-area: 2 / 1; }
+  .side .panel { grid-area: 3 / 1; border-width: 0 1px 1px 0; }
+  .side .rail { grid-area: 4 / 1; }
+  .side .canvas { grid-area: 1 / 2 / 5 / 3; align-self: start; position: sticky; top: 0; padding: 8px; }
+  .side .statusbar { grid-area: 5 / 1 / 6 / 3; }
+  /* Only the plan and the buttons for drawing walls. The others can't be used then anyway. */
+  :is(.stack, .side).drawing .topbar { display: none; }
+  /* The Edit box is part of the page here, right below the plan, not a box on top of it. */
+  :is(.stack, .side) .sizebox { position: relative; z-index: auto; padding: 10px 18px 14px; gap: 8px; border-width: 0 0 1px; border-color: var(--bar-line); border-radius: 0; background: var(--rail); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  :is(.stack, .side) .sizebox input[type="text"], :is(.stack, .side) .sizebox select { flex: 0 1 200px; width: 200px; min-width: 0; }
+  :is(.stack, .side) .sizebox [data-row="head"] { display: flex; align-items: center; min-height: 40px; padding-right: 80px; }
+  :is(.stack, .side) .sizebox [data-row="sb-close"] { position: absolute; top: 10px; right: 18px; margin: 0; }
+  /* Two columns where there is room for them, so that a box isn't far from its label. */
+  .stack:not(.compact) .sizebox { display: block; columns: 2 250px; column-gap: 40px; }
+  .stack:not(.compact) .sizebox [data-row="head"] { column-span: all; }
+  .stack:not(.compact) .sizebox > :not([data-row="head"]) { break-inside: avoid; margin: 0 0 8px; }
+  /* Undo and Redo are in the bottom bar. */
+  :is(.stack, .side) .undobar { display: none; }
+  .compact .topbar { padding: 8px 10px; gap: 8px; align-items: center; }
+  .compact .topbar .spacer, .compact #pickbox .lbl, .compact:not(.more) .extra { display: none; }
+  .compact .brand { flex: 1 1 55%; max-width: none; }
+  .compact #btn-more { display: inline-flex; }
+  .compact #pickbox { flex: 1 1 55%; }
+  .compact #room-pick { width: 100%; }
+  .compact #savebox, .compact .saverow { display: contents; }
+  .compact #btn-save { order: 1; }
+  .compact .extra { order: 2; }
+  .compact .lbl.extra { flex: 1 0 100%; margin: 4px 0 -4px; }
+  .compact #layout-name { flex: 1 1 45%; }
+  .compact #btn-suggest { max-width: none; white-space: nowrap; padding: 6px 11px; }
+  .compact #roomtools, .compact #backup { flex: 1 0 100%; align-items: flex-start; }
+  .compact #morelinks { flex-direction: row; align-items: center; gap: 14px; }
+  .compact .frow { border-bottom: 1px solid var(--sep); border-radius: 0; }
+  :is(.stack, .side) .statusbar { z-index: 25; padding: 6px 16px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :is(.stack, .side) #sub { display: none; }
+  .stack:not(.compact) #btn-theme { margin-left: auto; }
+  .compact .statusbar { padding-left: 10px; padding-right: 10px; gap: 6px 8px; }
+  .compact .statusbar .btns { margin-left: auto; }
+  .compact .statusbar .btns button { font-size: 0; gap: 0; width: 40px; justify-content: center; padding: 0; }
+  .compact .statusbar .btns button::before { width: 17px; height: 17px; }
+  .compact .selbar button { padding: 5px 7px; }
+  .compact .sg-list { max-height: none; overflow: visible; }
+  .compact .selbar { box-sizing: border-box; width: max-content; max-width: calc(100% - 8px); flex-wrap: wrap; }
+  .compact .sizebox .sbk { white-space: normal; }
+  /* A message lies over the end of the list, so that nothing moves when it comes and goes. */
+  :is(.stack, .side) #status { position: absolute; left: 0; right: 0; bottom: 100%; padding: 8px 12px; background: var(--surface); color: var(--ink); border: solid var(--line); border-width: 1px 0 0; }
+  .side #status { right: auto; width: var(--left); box-sizing: border-box; border-right-width: 1px; }
+  :is(.stack, .side) #status.up { position: fixed; bottom: auto; top: 0; border-width: 0 0 1px; box-shadow: var(--float-shadow); }
+  .side #status.up { left: env(safe-area-inset-left, 0px); }
+  /* (Not display: none, or screen readers might not say the next message.) */
+  :is(.stack, .side) #status:empty, :is(.stack, .side) #status.seen { opacity: 0; pointer-events: none; }
+}
+/* Fingers. On the empty floor they scroll and zoom the page, as anywhere else. On furniture and on the selected part of
+   the room (.on) one finger drags, and only two zoom. While walls are drawn, one finger draws. (display: block, because
+   browsers leave touch-action out on parts that count as text in a line, as these otherwise do. Safari leaves it out in
+   every drawing, WebKit bug 200610: #canvas around it stops the zoom of a double tap there, and holdPage the scrolling.) */
+#canvas, #plan, button { touch-action: manipulation; }
+#plan.drawing { touch-action: pinch-zoom; }
+#plan .it, #plan .on { display: block; touch-action: pinch-zoom; }
+@media screen and (pointer: coarse) {
+  /* iPhones make the letters bigger when the phone is held sideways, unless a page says that they fit. */
+  :root { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  button, select { min-height: 40px; }
+  /* iPhones zoom in on a box that is being typed in when its letters are smaller than this. */
+  input[type="text"], input[type="number"], select, .sizebox input[type="text"], .sizebox select { font-size: 16px; }
+  .flist .step { width: 38px; height: 40px; font-size: 18px; }
+  .frow > .ct { height: 40px; min-width: 32px; font-size: 14px; }
+  .flist .fname { min-height: 44px; }
+  .topbar .btns button { min-height: 36px; }
+  .statusbar button { min-height: 34px; }
+  .dropmenu.toggles label { min-height: 40px; box-sizing: border-box; }
+  .sizebox .len input, .sizebox .sbnum { width: 62px; padding: 7px 8px; }
+  .sbcheck { min-height: 36px; }
+  /* A tablet held sideways has the view of a computer, but its list is higher than the window. The plan stays in view while
+     the list scrolls. (The gray area around it is as high as the free part of the window, or as the list if that is less.) */
+  .app:not(.stack):not(.side) .canvas { position: sticky; top: 0; align-self: start; box-sizing: border-box; min-height: min(100%, calc(100vh - var(--bar-h, 46px))); min-height: min(100%, calc(100svh - var(--bar-h, 46px))); }
+  /* (So that the bottom bar doesn't cover a box when the keyboard moves on to it.) */
+  input { scroll-margin-bottom: calc(var(--bar-h, 46px) + 10px); }
+  .sizebox input[type="text"], .sizebox select { padding-top: 7px; padding-bottom: 7px; }
+}
 @media print {
   body { background: #fff !important; }
   .canvas { background: #fff; }
@@ -533,20 +623,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   <svg id="plan-defs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="pf-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="pf1t"/><stop offset="1" class="pf2t"/></linearGradient><linearGradient id="pf-c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="pf1c"/><stop offset="1" class="pf2c"/></linearGradient><linearGradient id="pf-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="pf1o"/><stop offset="1" class="pf2o"/></linearGradient></defs></svg>
   <header class="topbar">
     <div class="brand">Classroom Layout Planner</div>
-    <div class="field">
+    <button id="btn-more" type="button" aria-expanded="false"><span>More</span> <span aria-hidden="true">▾</span></button>
+    <div class="field" id="pickbox">
       <label class="lbl" for="room-pick">Layout</label>
       <select id="room-pick"></select>
     </div>
     <div class="field" id="savebox">
-      <label class="lbl" for="layout-name">Layout name</label>
+      <label class="lbl extra" for="layout-name">Layout name</label>
       <div class="saverow">
-        <input id="layout-name" type="text" maxlength="60" autocomplete="off" placeholder="Name this layout">
+        <input id="layout-name" class="extra" type="text" maxlength="60" autocomplete="off" placeholder="Name this layout">
         <button id="btn-save" class="primary" type="button" title="Your work also saves on its own as you go.">Save</button>
-        <button id="btn-suggest" type="button" title="Tell the planner your furniture, and it makes three new layouts for this room.">Smart suggestions</button>
+        <button id="btn-suggest" class="extra" type="button" title="Tell the planner your furniture, and it makes three new layouts for this room.">Smart suggestions</button>
       </div>
     </div>
     <div class="spacer"></div>
-    <div class="field" id="roomtools">
+    <div class="field extra" id="roomtools">
       <span class="lbl">Room tools</span>
       <div class="btns">
         <button id="btn-draw" type="button" title="Click the corners of the room to draw a new outline.">Draw outline</button>
@@ -572,7 +663,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       </div>
     </div>
     <div class="spacer"></div>
-    <div class="field">
+    <div class="field extra" id="backup">
       <span class="lbl">Backup and print</span>
       <div class="btns">
         <button id="btn-download" type="button" title="Download a picture of this layout. The picture can be uploaded later to bring the layout back.">Download</button>
@@ -580,6 +671,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
         <button id="btn-print" type="button" title="Print this layout on one page.">Print</button>
       </div>
     </div>
+    <div class="field extra" id="morelinks"></div>
     <input id="file-upload" type="file" accept="image/png,.png,application/json,.json" hidden>
   </header>
   <div class="toolbar" id="tb-draw" role="toolbar" aria-label="Outline drawing tools" hidden>
@@ -1188,6 +1280,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   (function (o) { Object.keys(o).forEach(function (k) { opts[k] = o[k]; }); })(showKept());
   var warns = [];
   var panelOpen = false, sizeOpen = false, sizeFor = '', sizeAll = true, typing = null, held = false, boxView = null;
+  var view = 'full', compact = false, winH = 0, lastW = 0;
   var drag = null, pendingDelete = null, pendingTypeDelete = false, issueIds = new Set(), issues = [];
 
   function sync() { if (room) room.draft = { name: room.name, items: clean(items), t: Date.now() }; }
@@ -1520,7 +1613,23 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   root.appendChild(document.getElementById('shell').content.cloneNode(true));
   var $ = function (id) { return document.getElementById(id); };
   var svg = $('plan'), nameInput = $('layout-name'), statusEl = $('status');
-  function setStatus(msg) { statusEl.textContent = msg || ''; }
+  /* On a phone or in a narrow window a message lies over the end of the list. It is at the top (up) if what was just
+     touched there is still in its place, a + for example, or if it would cover the box that is being typed in. It goes
+     away (seen) with a touch or click on it, or with any other once it has been up for a few seconds. */
+  var said = 0, touched = null, jumped = null;
+  function setStatus(msg) {
+    statusEl.textContent = msg || ''; statusEl.className = ''; said = Date.now();
+    if (view === 'full' || !msg) return;
+    var r = statusEl.getBoundingClientRect(), a = typedIn(), q = a && a.getBoundingClientRect();
+    if ((q && q.left < r.right && q.bottom > r.top) || (touched && touched.x < r.right && touched.y > r.top - 24 && Math.abs(touched.el.getBoundingClientRect().top - touched.top) < 24)) statusEl.className = 'up';
+  }
+  document.addEventListener('pointerdown', function (e) {
+    touched = { x: e.clientX, y: e.clientY, el: e.target, top: e.target.getBoundingClientRect().top };
+    if (Date.now() - said > 4000 && e.target !== statusEl) statusEl.className = 'seen';
+  }, true);
+  document.addEventListener('keydown', function () { touched = null; }, true);
+  /* (Only when the finger lifts. Otherwise the tap would go on to what lies under the message.) */
+  statusEl.addEventListener('click', function () { statusEl.className = 'seen'; });
   loadRoom(byId(store.active));
   nameInput.value = room.name;
   writeStore();
@@ -1929,8 +2038,9 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function renderPlan() {
     computeIssues();
     showPart(vbLock || viewBox());
-    svg.setAttribute('class', 'arrange' + (drag ? ' dragging' : ''));
+    svg.setAttribute('class', 'arrange' + (drag ? ' dragging' : '') + (drawing ? ' drawing' : ''));
     svg.innerHTML = drawing ? drawingSVG() : planSVG();
+    if (ssel) Array.prototype.forEach.call(svg.querySelectorAll('[data-k]'), function (el) { if (chosen(el)) el.classList.add('on'); });
     fitPlan(); placeSelBar();
   }
 
@@ -1954,7 +2064,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
 
     var si = $('selinfo');
-    if (!selected.size) si.innerHTML = '<span class="muted">Click a piece to select it. Drag across empty floor to select several.</span>';
+    if (!selected.size) si.innerHTML = '<span class="muted">' + (byTouch() ? 'Tap a piece to select it. To select several, hold your finger still on empty floor, then drag.' : 'Click a piece to select it. Drag across empty floor to select several.') + '</span>';
     else if (selected.size === 1) {
       var it = find(Array.from(selected)[0]); var b = box(it), T = TYPES[it.t];
       var facing = T.cls === 'chr' ? '<span>Student faces the ' + ['top', 'right', 'bottom', 'left'][it.r] + ' of the plan</span>' : '';
@@ -2030,6 +2140,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     $('tb-draw').hidden = !drawing;
     $('panel-arrange').hidden = !panelOpen || !!drawing;
     $('work').className = 'work' + (drawing ? ' is-drawing' : panelOpen ? ' has-panel' : '');
+    app.classList.toggle('drawing', !!drawing);
     $('hint').textContent = drawing ? 'Click each corner of the room in order, going around the walls. Every wall is straight across or straight up and down. Click the first corner again, or choose Finish, to close the room. One square is 1′.' : '';
     $('btn-draw-finish').disabled = !drawing || drawing.pts.length < 3;
     $('btn-draw-back').disabled = !drawing || !drawing.pts.length;
@@ -2039,18 +2150,86 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     ck.className = 'chk' + (np ? ' bad' : nw ? ' has' : '');
     ck.hidden = !!drawing;
   }
+  /* The page has three views. 'full' is the one on a computer, with the list beside the plan. 'stack' is for narrow
+     windows and tablets held upright: the plan comes first, and stays in view while the list scrolls below it. 'side'
+     is for a phone held sideways: the plan on the right, and the top buttons and the list on the left. compact is true
+     on a phone, held either way. .app gets the same names, and the styles do the rest (see "Phones, tablets and narrow
+     windows"). What has another place in one of these views is moved there. */
+  var app = document.querySelector('.app'), undoBtns = $('btn-undo').parentNode, statusBar = document.querySelector('.statusbar'), helpLink = document.querySelector('.helplink');
+  function mq(q) { return !!window.matchMedia && window.matchMedia(q).matches; }
+  function byTouch() { return mq('(pointer: coarse)'); }
+  /* The box that is being typed in with the keyboard on the screen, or null. */
+  function typedIn() { var a = document.activeElement; return byTouch() && a && /^(text|number)$/.test(a.type) ? a : null; }
+  /* How far a phone or tablet is zoomed in with two fingers. */
+  function zoomed() { var v = window.visualViewport; return v && v.scale > 1.01 && byTouch() ? v.scale : 1; }
+  function moveTo(parent, el, before) {
+    if (el.parentNode === parent) return;
+    /* Someone may be typing in it. */
+    var a = document.activeElement, on = el.contains(a) ? a : null;
+    parent.insertBefore(el, before || null);
+    if (on) on.focus();
+  }
+  function arrange() {
+    /* Paper is narrow too, but printing only needs the plan. */
+    if (mq('print')) return;
+    var narrow = mq('(max-width: 900px)'), low = mq('(max-height: 500px) and (min-width: 560px)'), full;
+    /* The keyboard on the screen can make the window low too. The view stays the same then. */
+    if (typedIn() && window.innerWidth === lastW) low = view === 'side';
+    lastW = window.innerWidth;
+    view = low && (narrow || byTouch()) ? 'side' : narrow ? 'stack' : 'full';
+    compact = view === 'side' || mq('(max-width: 520px)');
+    /* Don't hide the name while someone may be typing it. */
+    if (compact && document.activeElement === nameInput) showMore(true);
+    full = view === 'full';
+    app.classList.toggle('stack', view === 'stack'); app.classList.toggle('side', view === 'side'); app.classList.toggle('compact', compact);
+    moveTo(full ? $('canvas') : $('tb-draw'), $('hint'));
+    moveTo(full ? $('canvas') : $('work'), $('sizebox'), full ? $('hint') : $('tb-arrange'));
+    moveTo(full ? document.querySelector('.undobar') : statusBar, undoBtns, full ? null : statusEl);
+    moveTo(compact ? $('morelinks') : statusBar, $('btn-theme')); moveTo(compact ? $('morelinks') : statusBar, helpLink);
+    if (full) return;
+    /* The height of the window while the browser's own bars show. On a phone they come and go as the page scrolls, and
+       the plan must not change size then. */
+    var d = document.createElement('div');
+    d.style.cssText = 'position:absolute;visibility:hidden;height:100vh;height:100svh';
+    app.appendChild(d); winH = d.offsetHeight; app.removeChild(d);
+  }
+  /* The buttons that are hidden at the top of a phone. */
+  function showMore(on) {
+    app.classList.toggle('more', on);
+    $('btn-more').setAttribute('aria-expanded', on ? 'true' : 'false');
+    $('btn-more').firstChild.textContent = on ? 'Less' : 'More'; $('btn-more').lastChild.textContent = on ? '▴' : '▾';
+  }
+  /* Brings something that has just opened into view: all of it if it fits between the plan (or the top of the window)
+     and the bottom bar, or else from its top. In the full view that is only needed while the keyboard is on the screen
+     (always). */
+  function reveal(el, always) {
+    var full = view === 'full', r = el.getBoundingClientRect(), over = view === 'stack' && $('work').contains(el) ? $('canvas').offsetHeight : 0;
+    var by = Math.min(r.top - over, Math.max(0, r.bottom - statusBar.getBoundingClientRect().top));
+    if ((!full || always) && Math.abs(by) >= 1) window.scrollBy(0, by);
+    /* Zoomed in, only a part of the page shows: move that part down as far as it goes, and then back up if needed to see the top of it. */
+    if (zoomed() > 1) [full ? el : statusBar, el.firstElementChild || el].forEach(function (x) { x.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  }
   /* Sizes the plan so the whole drawing fits in the space available, and the white card is exactly
-     as big as the drawing. On narrow screens it uses the full width and the page scrolls. */
+     as big as the drawing. */
+  var LIST_H = 200, BAR_H = 46, SAY_H = 56, scrollPad = '';
   function fitPlan() {
     var vb = vbLock || viewBox(), c = $('canvas'), cs = getComputedStyle(c);
     var availW = c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), w = availW, ht = availW * vb.h / vb.w;
-    if (window.innerWidth > 900) {
+    var padH = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), availH;
+    if (view === 'full') {
       var hint = $('hint'), bar = document.querySelector('.statusbar');
-      var availH = window.innerHeight - c.offsetTop - bar.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (hint.offsetHeight ? hint.offsetHeight + 8 : 0);
-      availH = Math.max(320, availH);
-      if (ht > availH) { ht = availH; w = ht * vb.w / vb.h; }
+      /* (Measured on .work, which doesn't move. On a tablet the canvas does when the page scrolls.) */
+      availH = Math.max(320, window.innerHeight - $('work').offsetTop - bar.offsetHeight - padH - (hint.offsetHeight ? hint.offsetHeight + 8 : 0));
+    } else {
+      /* All of it stays in view, and so does some of the list below it. While walls are drawn: the buttons for that above it, and the message below it. */
+      availH = Math.max(200, winH - padH - (view === 'side' ? statusBar.offsetHeight : BAR_H + (drawing ? $('tb-draw').offsetHeight + SAY_H : LIST_H)));
     }
+    if (ht > availH) { ht = availH; w = ht * vb.w / vb.h; }
     svg.style.width = Math.floor(w) + 'px'; svg.style.height = Math.floor(ht) + 'px';
+    /* When the Tab key moves to something behind the plan or the bottom bar, the browser scrolls it out from there. (Not
+       with a finger: there, the keyboard on the screen takes that space.) */
+    var pad = view === 'stack' && !byTouch() ? c.offsetHeight + 'px 0 var(--bar-h)' : '';
+    if (pad !== scrollPad) document.documentElement.style.scrollPadding = scrollPad = pad;
     /* "Step 1" / "Step 2" are the same size on screen (STEP_PX) whatever the zoom, but never wider than the room or grid (data-max). */
     var step = svg.querySelector('.drawstep');
     if (step) step.style.fontSize = r2(Math.min(STEP_PX * vb.w / Math.max(1, Math.floor(w)), Number(step.getAttribute('data-max')))) + 'px';
@@ -2074,13 +2253,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var sc = Math.min(r.width / vb.w, r.height / vb.h);
     var ox = r.left - c.left + (r.width - vb.w * sc) / 2, oy = r.top - c.top + (r.height - vb.h * sc) / 2;
     var cx = ox + ((b.x1 + b.x2) / 2 * S - vb.x) * sc, top = oy + (b.y1 * S - vb.y) * sc, bottom = oy + (b.y2 * S - vb.y) * sc;
-    var bw = bar.offsetWidth, bh = bar.offsetHeight, seen = Math.max(0, -c.top), y = top - bh - 10;
-    /* Above the piece. If that is out of view, below it. If that is too, because the pieces fill the window, over their top. */
-    if (y < seen + 4) {
-      y = bottom + 10;
-      if (y + bh > window.innerHeight - c.top) y = seen + 4;
+    /* Zoomed in, it keeps its size on the glass, and it stays in the part of the plan that shows. (Only while the piece
+       shows too, or it would be in the way of someone looking at another part.) */
+    var z = zoomed(), vv = window.visualViewport, bw = bar.offsetWidth / z, bh = bar.offsetHeight / z, gap = 10 / z, rim = 4 / z;
+    var seen = Math.max(0, -c.top), end = window.innerHeight - c.top, x1 = 0, x2 = c.width, y = top - bh - gap;
+    bar.style.transform = z > 1 ? 'scale(' + 1 / z + ')' : '';
+    if (z > 1) {
+      var vx = vv.offsetLeft - c.left, vy = vv.offsetTop - c.top;
+      if (cx > vx && cx < vx + vv.width && bottom > vy && top < vy + vv.height) { x1 = Math.max(0, vx); x2 = Math.min(x2, vx + vv.width); seen = Math.max(seen, vy); end = vy + vv.height; }
     }
-    bar.style.left = Math.round(clamp(cx - bw / 2, 4, Math.max(4, c.width - bw - 4))) + 'px';
+    /* Above the piece. If that is out of view, below it. If that is too, because the pieces fill the window, over their top. */
+    if (y < seen + rim) {
+      y = bottom + gap;
+      if (y + bh > end) y = seen + rim;
+    }
+    bar.style.left = Math.round(clamp(cx - bw / 2, x1 + rim, Math.max(x1 + rim, x2 - bw - rim))) + 'px';
     bar.style.top = Math.round(y) + 'px';
   }
   /* Where a box in feet lands on screen, relative to the canvas. */
@@ -2108,6 +2295,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
      or clear zone, for typing exact sizes and changing its other settings. Hidden while dragging.
      For furniture it opens with the Edit button; for everything else it shows on selection. */
   function renderSizeBox() {
+    /* On a phone it stays as it is while something is dragged, or everything below the plan would jump up and down. */
+    if (drag && view !== 'full') return;
     var bx = $('sizebox'), o = null, fz = null;
     if (!drawing && !drag) {
       if (ssel) o = selObj();
@@ -2115,6 +2304,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     $('btn-size').setAttribute('aria-pressed', sizeOpen ? 'true' : 'false');
     if (!o && !fz) { bx.hidden = true; bx.removeAttribute('data-key'); return; }
+    var fresh = bx.hidden;
     var k = fz ? 'furn' : ssel.k, key = fz ? fz.key : k + ':' + ssel.id, rows, b, line = false, inw = 1;
     if (fz) {
       var T = fz.T, rot = fz.list[0].r % 2, n = fz.list.length;
@@ -2147,10 +2337,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       b = o;
       rows = [['head', 'Clear zone'], ['len', 'Width', 'sb-w', o.x2 - o.x1], ['len', 'Depth', 'sb-h', o.y2 - o.y1], ['button', 'Delete', 'sb-del']];
     }
+    if (view !== 'full') rows.push(['button', 'Close', 'sb-close', 'plain']);
     /* It stays in the part of the canvas that is in view when it opens. Scrolling later doesn't make it jump. */
-    if (bx.getAttribute('data-key') !== key) boxView = null;
+    if (bx.getAttribute('data-key') !== key) { boxView = null; fresh = true; }
     fillBox(bx, key, rows);
     bx.hidden = false;
+    if (view !== 'full') { bx.style.left = bx.style.top = ''; if (fresh) reveal(bx); return; }
     if (held) return;
     /* Measured in the top left corner. Near the right edge there may be less space than it needs, and at the bottom it
        may make the page longer, with a scroll bar that shifts everything. */
@@ -2185,6 +2377,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     bx.style.left = Math.round(clamp(x, 4, Math.max(4, s.cw - bw - 4))) + 'px';
     bx.style.top = Math.round(clamp(y, v.top + 4, Math.max(v.top + 4, v.bottom - bh - 4))) + 'px';
+    if (fresh) reveal(bx);
   }
   /* Puts the rows in the box. While it is open for the same thing, a row that is already there is updated,
      not made again. So the box being typed in, or the one Tab or a click is about to move to, stays put. */
@@ -2271,7 +2464,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function boxClick(e) {
     var b = e.target.closest ? e.target.closest('button') : null, w = b && boxFor();
     if (!w) return;
-    if (b.id === 'sb-tdel') deleteType(w.T);
+    if (b.id === 'sb-close') { ssel = null; sizeOpen = false; renderAll(); }
+    else if (b.id === 'sb-tdel') deleteType(w.T);
     else if (b.id === 'sb-del') deleteSetupSel();
     else if (b.id.indexOf('sb-cut') === 0) cutEnds(Number(ssel.id)).filter(function (c) { return b.id === 'sb-cut' + c.end; }).forEach(cutCorner);
   }
@@ -2358,7 +2552,21 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     else setStatus((fz.list.length === 1 ? 'This piece is' : 'These pieces are') + ' now "' + (to || T).name + '". Other pieces kept their size.');
     changed();
   }
-  function renderAll() { renderPlan(); renderChrome(); renderPanel(); fitPlan(); placeSelBar(); renderSizeBox(); }
+  function renderAll() {
+    /* On a phone or in a narrow window the Edit box and the checks are above the list, and a + or − can close or change
+       them. The list stays under the finger then, as far as the page can scroll, or the next tap would hit another row. */
+    var list = $('add-btns'), el = view !== 'full' && touched && list.contains(touched.el) ? touched.el : null, top = el && el.getBoundingClientRect().top, by;
+    renderPlan(); renderChrome(); renderPanel(); fitPlan(); placeSelBar(); renderSizeBox();
+    if (!el || !list.contains(el)) return;
+    by = el.getBoundingClientRect().top - top;
+    if (Math.abs(by) >= 1) window.scrollBy(0, by);
+    if (Math.abs(el.getBoundingClientRect().top - top) > 20) jumped = { x: touched.x, y: touched.y, t: Date.now() };
+  }
+  /* It did move, because the page is at its top: another tap at the same place doesn't count for a moment. */
+  $('add-btns').addEventListener('click', function (e) {
+    var j = jumped;
+    if (j && e.detail && Date.now() - j.t < 1200 && Math.max(Math.abs(e.clientX - j.x), Math.abs(e.clientY - j.y)) < 24) e.stopPropagation();
+  }, true);
 
   /* ---------- arranging furniture ---------- */
   function find(id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return items[i]; return null; }
@@ -2774,7 +2982,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     room.features = []; room.fixtures = []; room.zones = []; room.outline = o;
     afterOutline(oldMaxY);
     changed();
-    setStatus('Cleared. Add doors, windows and furniture from the left. Undo brings back what was there.');
+    setStatus('Cleared. Add doors, windows and furniture from the ' + (view === 'stack' ? 'list' : 'left') + '. Undo brings back what was there.');
   }
 
   /* layouts */
@@ -2792,6 +3000,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var r = JSON.parse(JSON.stringify(room));
     r.id = newId('r'); r.name = uniqueName('New layout'); r.layouts = []; r.draft = { name: r.name, items: [], t: Date.now() };
     store.rooms.push(r); setRoom(r.id); resetView();
+    if (compact) showMore(true);
     nameInput.focus(); nameInput.select();
     setStatus('Started "' + r.name + '" in the same room with no furniture. Type a name for it in Layout name.');
   }
@@ -3522,28 +3731,83 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     }
     renderAll();
   }
+  /* While walls are drawn: a corner at p. Close to the first corner (near, in feet) it closes the room instead. */
+  function drawCorner(p, near) {
+    var d = drawing;
+    if (d.pts.length >= 3 && Math.abs(p.x - d.pts[0][0]) < near && Math.abs(p.y - d.pts[0][1]) < near) { finishDraw(); return; }
+    var q = drawNext(p), last = d.pts[d.pts.length - 1];
+    if (!last || q[0] !== last[0] || q[1] !== last[1]) d.pts.push(q);
+    d.cur = null; renderAll();
+    setStatus(d.pts.length < 3 ? 'Click the next corner.' : 'Click the next corner, or click the first corner (the ring) to finish.');
+  }
+  /* Fingers (and pens). On furniture one finger drags, as the mouse does. On the empty floor the browser scrolls the
+     page with it. Lifted there without moving, it clears the selection, and held still there for half a second, it draws
+     the box that selects several pieces. Walls, doors and the other parts of the room count as floor until a tap has
+     selected them (chosen). Otherwise a finger that only wants to scroll could shift a wall, and nobody would notice.
+     Two fingers always zoom. The browser then takes the touch away (pointercancel), and whatever the first finger had
+     begun is called off.
+     acting is the finger that does something now. resting is a finger on the floor, until it is clear what it wants. */
+  var acting = null, resting = null;
+  function finger(e) { return e.pointerType === 'touch' || e.pointerType === 'pen'; }
+  /* Is it more than px away from where it started? A finger never keeps quite still. */
+  function strayed(e, x, y, px) { return Math.max(Math.abs(e.clientX - x), Math.abs(e.clientY - y)) * zoomed() > px; }
+  /* Is this part of the room, or the board, door or window it belongs to, the selected one? */
+  function chosen(el) {
+    var k = el.getAttribute('data-k'), id = el.getAttribute('data-id'), z = k === 'zone' && room.zones.filter(function (z) { return z.id === id; })[0];
+    if (z && z.door) { k = 'feature'; id = z.door; }
+    return k === 'handle' || k === 'fend' || (!!ssel && ssel.k === k && String(ssel.id) === String(id));
+  }
+  function endRest() { if (resting) { clearTimeout(resting.timer); resting = null; } }
+  function startRest(e, p, part) {
+    resting = { x: e.clientX, y: e.clientY, p: p, part: part, timer: setTimeout(function () {
+      resting = null;
+      drag = { kind: 'box', start: p, cur: p, base: new Set(), part: part, sx: e.clientX, sy: e.clientY };
+      selected.clear(); ssel = null; renderAll();
+      setStatus('Now drag across the pieces to select them.');
+    }, 500) };
+  }
+  function callOff() {
+    var d = drag;
+    acting = null; endRest();
+    if (drawing) { drawing.cur = null; renderPlan(); return; }
+    if (!d) return;
+    drag = null; vbLock = null;
+    if (d.kind === 'move') d.orig.forEach(function (o, id) { var it = find(id); if (it) { it.x = o.x; it.y = o.y; } });
+    else if (roomDrag(d) && d.moved) sRestore(d.before);
+    if (d.was) { selected = new Set(Array.from(d.was.selected).filter(find)); ssel = d.was.ssel; }
+    renderAll();
+  }
+  /* The page doesn't scroll while a finger drags or draws. Most browsers know that from touch-action in the styles, but
+     Safari doesn't look at it inside a drawing. This goes on the touched part itself: when the plan is drawn again
+     that part is no longer in the page, but its touches still go to it. The empty ones make browsers wait for the answer. */
+  function holdPage(e) { if (e.touches.length < 2 && (drag || drawing) && e.cancelable) e.preventDefault(); }
+  ['touchstart', 'touchmove', 'touchend'].forEach(function (t) { svg.addEventListener(t, function () {}, { passive: false }); });
+  /* After a tap the browser also sends a click, to whatever is under the finger by then. That can be the Edit box, when
+     it has just opened and the page has scrolled to show it. So there is none after a tap on the plan. All it would have
+     done there is to close an open menu. */
+  function noClick(e) { if (e.cancelable) { e.preventDefault(); closeDrops(); } }
+  /* No menu after holding a finger still. */
+  svg.addEventListener('contextmenu', function (e) { if (finger(e) || acting !== null) e.preventDefault(); });
   svg.addEventListener('pointerdown', function (e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    var walls = room.outline.length;
+    var walls = room.outline.length, hand = finger(e), was;
+    if (hand && !e.isPrimary) { callOff(); return; }
     leaveField();
     var p = toFt(e);
     e.preventDefault();
-    if (drawing) {
-      var d = drawing;
-      if (d.pts.length >= 3 && Math.abs(p.x - d.pts[0][0]) < 0.75 && Math.abs(p.y - d.pts[0][1]) < 0.75) { finishDraw(); return; }
-      var q = drawNext(p), last = d.pts[d.pts.length - 1];
-      if (!last || q[0] !== last[0] || q[1] !== last[1]) d.pts.push(q);
-      d.cur = null; renderAll();
-      setStatus(d.pts.length < 3 ? 'Click the next corner.' : 'Click the next corner, or click the first corner (the ring) to finish.');
-      return;
-    }
+    if (hand) { acting = e.pointerId; e.target.addEventListener('touchmove', holdPage, { passive: false }); e.target.addEventListener('touchend', noClick, { passive: false }); }
+    if (drawing && !hand) { drawCorner(p, 0.75); return; }
     try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    /* A finger covers what it points at. So the corner comes when it is lifted, and until then the line follows it. */
+    if (drawing) { drawing.cur = drawNext(p); renderPlan(); return; }
     var g = e.target.closest ? e.target.closest('.it') : null;
     /* Not on furniture: walls, boards, doors, windows, fixtures and clear zones can be selected and dragged. */
     var rk = !g && e.target.closest ? e.target.closest('[data-k]') : null;
     /* Walls go by number, and a wall length typed just before can join two walls into one. */
     if (rk && rk.getAttribute('data-k') === 'wall' && room.outline.length !== walls) rk = null;
-    if (rk) { selected = new Set(); sizeOpen = false; setupDown(e, p); return; }
+    if (hand && !g && !(rk && chosen(rk))) { startRest(e, p, rk); return; }
+    was = { selected: new Set(selected), ssel: ssel };
+    if (rk) { selected = new Set(); sizeOpen = false; setupDown(e, p); if (drag) { drag.was = was; drag.sx = e.clientX; drag.sy = e.clientY; } return; }
     if (g) {
       ssel = null;
       var id = g.getAttribute('data-id'), one = null;
@@ -3555,7 +3819,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       else if (selected.size > 1) one = id;
       var orig = new Map();
       selected.forEach(function (sid) { var it = find(sid); if (it) orig.set(sid, { x: it.x, y: it.y }); });
-      drag = { kind: 'move', start: p, sx: e.clientX, sy: e.clientY, far: false, one: one, orig: orig, before: snapshot(), moved: false, align: alignStart(), guides: [] };
+      drag = { kind: 'move', start: p, sx: e.clientX, sy: e.clientY, far: false, one: one, orig: orig, before: snapshot(), moved: false, align: alignStart(), guides: [], was: was };
     } else {
       drag = { kind: 'box', start: p, cur: p, base: (e.shiftKey ? new Set(selected) : new Set()) };
       if (!e.shiftKey) selected.clear();
@@ -3564,9 +3828,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     renderAll();
   });
   svg.addEventListener('pointermove', function (e) {
+    /* (A pen that isn't pressed down shows where the next corner would go, like the mouse.) */
+    if (finger(e) && e.pointerId !== acting && !(drawing && !e.buttons)) return;
+    if (resting) { if (strayed(e, resting.x, resting.y, 10)) clearTimeout(resting.timer); return; }
     var p = toFt(e);
     if (drawing) { drawing.cur = drawNext(p); renderPlan(); return; }
     if (!drag) return;
+    if (finger(e) && !drag.far && drag.kind !== 'box') { if (!strayed(e, drag.sx, drag.sy, 8)) return; drag.far = true; }
     if (roomDrag(drag)) { setupMove(p); return; }
     if (drag.kind === 'move') {
       /* A few pixels of wobble during a click isn't a drag. */
@@ -3597,9 +3865,31 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     } else if (drag.kind === 'move' && drag.one) selected = new Set([drag.one]);
     drag = null; renderAll();
   }
-  svg.addEventListener('pointerup', endDrag);
-  svg.addEventListener('pointercancel', endDrag);
-  window.addEventListener('blur', endDrag);
+  svg.addEventListener('pointerup', function (e) {
+    if (finger(e)) {
+      if (e.pointerId !== acting) return;
+      acting = null;
+      /* 24px around the first corner is close enough for a finger, but not more than 3 feet. */
+      if (drawing) { drawCorner(toFt(e), clamp(24 / (svg.getScreenCTM().a * S * zoomed()), 0.75, 3)); return; }
+      /* Held for longer on a wall or door, but lifted again without dragging: that is a tap too, only a slow one. */
+      if (drag && drag.part && !strayed(e, drag.sx, drag.sy, 15)) {
+        resting = { x: drag.sx, y: drag.sy, p: drag.start, part: drag.part };
+        drag = null; setStatus('');
+      }
+      if (resting) {
+        var part = resting.part, at = resting.p, tap = !strayed(e, resting.x, resting.y, 15);
+        endRest();
+        if (!tap) return;
+        selected = new Set(); ssel = null; sizeOpen = false;
+        if (part) setupDown({ target: part }, at);
+        if (drag) endDrag(); else renderAll();
+        return;
+      }
+    }
+    endDrag();
+  });
+  svg.addEventListener('pointercancel', function (e) { if (!finger(e)) endDrag(); else if (e.pointerId === acting) callOff(); });
+  window.addEventListener('blur', function () { endRest(); endDrag(); });
 
   /* ---------- controls ---------- */
   $('btn-rotate').addEventListener('click', rotateSel);
@@ -3607,7 +3897,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   $('btn-size').addEventListener('click', function () {
     var st = sizeTarget(); if (!st) return;
     sizeOpen = !(sizeOpen && sizeFor === st.key); sizeFor = st.key; sizeAll = true; pendingTypeDelete = false; renderAll();
-    if (sizeOpen && $('sb-w-ft')) $('sb-w-ft').focus();
+    /* Not on a phone or tablet, where that brings up the keyboard over half of the screen. */
+    if (sizeOpen && $('sb-w-ft') && !byTouch()) $('sb-w-ft').focus();
   });
   $('sizebox').addEventListener('input', function (e) { typing = e.target; });
   $('sizebox').addEventListener('change', boxChange);
@@ -3714,17 +4005,47 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   });
   Array.prototype.forEach.call(document.querySelectorAll('.drop'), function (d) {
     var t = d.querySelector('.droptoggle'), m = d.querySelector('.dropmenu');
-    t.addEventListener('click', function () { var open = m.hidden; closeDrops(d); m.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    t.addEventListener('click', function () {
+      var open = m.hidden, over;
+      closeDrops(d); m.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) return;
+      /* Further to the left if it would stick out of the window. */
+      m.style.left = '';
+      over = m.getBoundingClientRect().right + 6 - document.documentElement.clientWidth;
+      if (over > 0) m.style.left = -over + 'px';
+      reveal(m);
+    });
   });
   document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.drop')) closeDrops(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDrops(); });
   /* The Details panel (checks and the selected piece) is closed until asked for. */
-  $('btn-checks').addEventListener('click', function () { panelOpen = !panelOpen; renderAll(); });
+  $('btn-checks').addEventListener('click', function () { panelOpen = !panelOpen; renderAll(); if (panelOpen) reveal($('panel-arrange')); });
   $('btn-panel-close').addEventListener('click', function () { panelOpen = false; renderAll(); });
-  function refit() { boxView = null; fitPlan(); placeSelBar(); renderSizeBox(); }
+  $('btn-more').addEventListener('click', function () { showMore(!app.classList.contains('more')); });
+  /* It closes again when something in it is chosen, so that the plan is back in view. */
+  document.querySelector('.topbar').addEventListener('click', function (e) { if (e.target.closest('.extra button:not(.droptoggle):not(.themebtn), button.extra')) showMore(false); });
+  var lastH = window.innerHeight;
+  function refit() {
+    boxView = null; arrange(); fitPlan(); placeSelBar(); renderSizeBox();
+    /* The keyboard on the screen came or went, and some browsers make the window lower for it: the box that is being
+       typed in stays in view. (Small changes are the browser's own bars, which come and go as the page scrolls.) */
+    var a = typedIn(), by = lastH - window.innerHeight;
+    lastH = window.innerHeight;
+    if (Math.abs(by) < 130 || !a) return;
+    /* A message from before would only be in the way. */
+    if (by > 0 && view !== 'full') statusEl.className = 'seen';
+    if (a.closest('dialog')) a.scrollIntoView({ block: 'nearest' }); else reveal(a, true);
+  }
   window.addEventListener('resize', refit);
   /* The bar stays in view while its piece is. The Edit box doesn't move: someone may be typing in it. */
   window.addEventListener('scroll', placeSelBar);
+  if (window.visualViewport) ['resize', 'scroll'].forEach(function (t) { window.visualViewport.addEventListener(t, placeSelBar); });
+  /* On a phone held sideways the plan is as high as the bottom bar allows. That can change on its own, for example if a
+     phone tells only after it was turned where its rounded corners are. */
+  if (window.ResizeObserver) new ResizeObserver(function () { if (view === 'side') { fitPlan(); placeSelBar(); } }).observe(statusBar);
+  /* A mouse was connected to a tablet, or taken away. */
+  var touchQuery = window.matchMedia && window.matchMedia('(pointer: coarse)');
+  if (touchQuery && touchQuery.addEventListener) touchQuery.addEventListener('change', refit);
   /* The fonts arrive after the plan is drawn, and can change how tall the status bar is. */
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', refit);
   /* Undo and Redo sit just above the status bar, however tall it is (see .undobar), and the New furniture form just
@@ -3823,6 +4144,10 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     $('sg-go').disabled = !doors.length;
     $('sg-go').textContent = 'Make 3 layouts';
     sgMsg('');
+    /* The browser puts the cursor in the first number box. On a phone or tablet that brings up the keyboard over half of
+       the box, so there the heading gets it. */
+    var h = sugDlg.querySelector('h2');
+    if (byTouch()) { h.tabIndex = -1; h.setAttribute('autofocus', ''); } else { h.removeAttribute('tabindex'); h.removeAttribute('autofocus'); }
     sugDlg.showModal();
   }
   $('btn-suggest').addEventListener('click', openSuggest);
@@ -3985,7 +4310,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   function saveFile(blob, fn) {
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = fn; document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    /* (Not sooner: an iPhone asks first, and needs the file when that is answered.) */
+    setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
   }
   function downloadLayout() {
     var nm = room.name;
@@ -4132,6 +4458,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       }).catch(function () { /* the layouts keep their own lists */ });
   }
 
+  arrange();
   renderAll();
   if (damaged) showDamaged();
 })();
