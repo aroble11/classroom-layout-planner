@@ -1616,18 +1616,32 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   /* On a phone or in a narrow window a message lies over the end of the list. It is at the top (up) if what was just
      touched there is still in its place, a + for example, or if it would cover the box that is being typed in. It goes
      away (seen) with a touch or click on it, or with any other once it has been up for a few seconds. */
-  var said = 0, touched = null, jumped = null;
+  var said = 0, saidOn = 0, stepOn = 0, presses = 0, touched = null, jumped = null;
   function setStatus(msg) {
-    statusEl.textContent = msg || ''; statusEl.className = ''; said = Date.now();
+    statusEl.textContent = msg || ''; statusEl.className = ''; statusEl.style.minHeight = ''; said = Date.now(); saidOn = presses;
     if (view === 'full' || !msg) return;
     var r = statusEl.getBoundingClientRect(), a = typedIn(), q = a && a.getBoundingClientRect();
     if ((q && q.left < r.right && q.bottom > r.top) || (touched && touched.x < r.right && touched.y > r.top - 24 && Math.abs(touched.el.getBoundingClientRect().top - touched.top) < 24)) statusEl.className = 'up';
   }
+  /* A message is about what was done last. After the next step, or Undo or Redo, it may no longer be true, so it goes.
+     Clicks and keys are counted (presses), to know which one brought the last message (saidOn) and the last step (stepOn).
+     What the same click has just said stays, because it can first finish a name or a size being typed. But if that made a
+     step and the click was on Undo, the step is taken back, and its message goes too (all). The warning that nothing is
+     saved stays, and so does what to do next while walls are drawn.
+     Its space is kept until there is another message or the window changes. Otherwise the status bar could get lower, and
+     Undo would move away from under the mouse. */
+  function unsay(all) {
+    var msg = statusEl.textContent, h;
+    if (!msg || drawing || (saidOn === presses && !all) || (unsaved && msg === whyUnsaved())) return;
+    h = statusEl.getBoundingClientRect().height;
+    setStatus(''); statusEl.style.minHeight = h + 'px'; pendingTypeDelete = false;
+  }
   document.addEventListener('pointerdown', function (e) {
+    presses++;
     touched = { x: e.clientX, y: e.clientY, el: e.target, top: e.target.getBoundingClientRect().top };
     if (Date.now() - said > 4000 && e.target !== statusEl) statusEl.className = 'seen';
   }, true);
-  document.addEventListener('keydown', function () { touched = null; }, true);
+  document.addEventListener('keydown', function () { presses++; touched = null; }, true);
   /* (Only when the finger lifts. Otherwise the tap would go on to what lies under the message.) */
   statusEl.addEventListener('click', function () { statusEl.className = 'seen'; });
   loadRoom(byId(store.active));
@@ -2577,6 +2591,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
      their kind, so hist always matches the copies. */
   function mark(k) {
     hist.push(k); histRedo = []; redoStack = []; sRedo = []; pressStep = pressing > 0;
+    unsay(); stepOn = presses;
     while (hist.length && (undoStack.length > 120 || sUndo.length > 60)) { if (hist.shift() === 'f') undoStack.shift(); else sUndo.shift(); }
   }
   /* One press of a key is one step, however long it is held down. The browser sends a key that is held down again
@@ -2612,7 +2627,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (k === 'f' && undoStack.length) { redoStack.push(snapshot()); restore(undoStack.pop()); }
     else if (k && k !== 'f' && sUndo.length) { sRedo.push(roomSnap()); sRestore(sUndo.pop()); }
     else return;
-    histRedo.push(k); changed();
+    histRedo.push(k); unsay(stepOn === presses); changed();
     if (k === 'o') setStatus('Undo took back what was changed in another tab. Redo brings it back.');
   }
   function redo() {
@@ -2620,7 +2635,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     if (k === 'f' && redoStack.length) { undoStack.push(snapshot()); restore(redoStack.pop()); }
     else if (k && k !== 'f' && sRedo.length) { sUndo.push(roomSnap()); sRestore(sRedo.pop()); }
     else return;
-    hist.push(k); changed();
+    hist.push(k); unsay(stepOn === presses); changed();
   }
   /* The middle of the room's whole width and depth. With a large corner cut out, that can be outside the walls. */
   function roomCenter() { var B = RB(); return { x: (B.minX + B.maxX) / 2, y: (B.minY + B.maxY) / 2 }; }
@@ -3774,6 +3789,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     drag = null; vbLock = null;
     if (d.kind === 'move') d.orig.forEach(function (o, id) { var it = find(id); if (it) { it.x = o.x; it.y = o.y; } });
     else if (roomDrag(d) && d.moved) sRestore(d.before);
+    else if (d.kind === 'box') unsay(true);
     if (d.was) { selected = new Set(Array.from(d.was.selected).filter(find)); ssel = d.was.ssel; }
     renderAll();
   }
@@ -3834,12 +3850,13 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
     var p = toFt(e);
     if (drawing) { drawing.cur = drawNext(p); renderPlan(); return; }
     if (!drag) return;
-    if (finger(e) && !drag.far && drag.kind !== 'box') { if (!strayed(e, drag.sx, drag.sy, 8)) return; drag.far = true; }
+    /* A few pixels of wobble during a click or tap isn't a drag, on furniture or on a wall, door or other part of the room. */
+    if (drag.kind !== 'box' && !drag.far) {
+      if (finger(e) ? !strayed(e, drag.sx, drag.sy, 8) : Math.abs(e.clientX - drag.sx) < 4 && Math.abs(e.clientY - drag.sy) < 4) return;
+      drag.far = true;
+    }
     if (roomDrag(drag)) { setupMove(p); return; }
     if (drag.kind === 'move') {
-      /* A few pixels of wobble during a click isn't a drag. */
-      if (!drag.far && Math.abs(e.clientX - drag.sx) < 4 && Math.abs(e.clientY - drag.sy) < 4) return;
-      drag.far = true;
       var dx = p.x - drag.start.x, dy = p.y - drag.start.y;
       if (opts.snap) { dx = snap(dx); dy = snap(dy); }
       drag.guides = [];
@@ -3871,10 +3888,12 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       acting = null;
       /* 24px around the first corner is close enough for a finger, but not more than 3 feet. */
       if (drawing) { drawCorner(toFt(e), clamp(24 / (svg.getScreenCTM().a * S * zoomed()), 0.75, 3)); return; }
+      /* "Now drag across the pieces" is over. */
+      if (drag && drag.kind === 'box') unsay(true);
       /* Held for longer on a wall or door, but lifted again without dragging: that is a tap too, only a slow one. */
       if (drag && drag.part && !strayed(e, drag.sx, drag.sy, 15)) {
         resting = { x: drag.sx, y: drag.sy, p: drag.start, part: drag.part };
-        drag = null; setStatus('');
+        drag = null;
       }
       if (resting) {
         var part = resting.part, at = resting.p, tap = !strayed(e, resting.x, resting.y, 15);
@@ -3982,10 +4001,11 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
      box shows that once the person is done typing, and nameNote says why. */
   var nameNote = '';
   nameInput.addEventListener('input', function () {
-    var v = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 60);
+    var v = nameInput.value.trim().replace(/\s+/g, ' ').slice(0, 60), was = room.name;
     nameNote = '';
     if (!v) return;
     room.name = uniqueName(v, room);
+    if (room.name !== was) unsay();
     if (room.name !== v) nameNote = 'Another layout is already called "' + v + '", so this one is now "' + room.name + '".';
     saveStore(); renderChrome();
   });
@@ -4026,7 +4046,7 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
   document.querySelector('.topbar').addEventListener('click', function (e) { if (e.target.closest('.extra button:not(.droptoggle):not(.themebtn), button.extra')) showMore(false); });
   var lastH = window.innerHeight;
   function refit() {
-    boxView = null; arrange(); fitPlan(); placeSelBar(); renderSizeBox();
+    statusEl.style.minHeight = ''; boxView = null; arrange(); fitPlan(); placeSelBar(); renderSizeBox();
     /* The keyboard on the screen came or went, and some browsers make the window lower for it: the box that is being
        typed in stays in view. (Small changes are the browser's own bars, which come and go as the page scrolls.) */
     var a = typedIn(), by = lastH - window.innerHeight;
