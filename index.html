@@ -2090,7 +2090,8 @@ try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'ligh
       si.innerHTML = '<strong>' + selected.size + ' pieces selected</strong><span class="muted">' + ORDER.filter(function (t) { return c[t]; }).map(function (t) { return c[t] + ' × ' + esc(TYPES[t].name); }).join(', ') + '</span>';
     }
 
-    $('btn-undo').disabled = !hist.length; $('btn-redo').disabled = !histRedo.length;
+    /* Not while walls are drawn: what they change can't be seen then. */
+    $('btn-undo').disabled = !!drawing || !hist.length; $('btn-redo').disabled = !!drawing || !histRedo.length;
   }
   /* A feet-and-inches pair of inputs. */
   function lenHTML(id) {
