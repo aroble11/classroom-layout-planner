@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to use the Classroom Layout Planner</title>
+<script>
+/* Use the light/dark choice made in the planner's status bar, if any. */
+try { var t0 = localStorage.getItem('classroom-planner-theme'); if (t0 === 'light' || t0 === 'dark') document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>
+/* Google's fonts are added after the page has loaded, so nothing waits for them, and the computer's own font shows
+   until they arrive. An ordinary style sheet link would keep the page blank, and hold back printing, until Google
+   answers. Behind some school filters it never does. (media is "print" until they arrive because browsers only
+   hold back the screen for style sheets meant for it.) */
+window.addEventListener('load', function () {
+  var f = document.createElement('link');
+  f.rel = 'stylesheet'; f.media = 'print';
+  f.onload = function () { f.onload = null; f.media = 'all'; };
+  f.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Geist:wght@400..700&display=swap';
+  document.head.appendChild(f);
+});
+</script>
+<style>
+:root { --bg: #FFFFFF; --ink: #0B1324; --muted: #5B6B82; --line: #E3E8EF; --accent: #2563EB; --font: "Inter"; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; } }
+:root[data-theme="dark"] { --bg: #07080B; --ink: #ECEEF2; --muted: #8C93A1; --line: rgba(255,255,255,.08); --accent: #67E8F9; --font: "Geist"; color-scheme: dark; }
+body { margin: 0; padding: 24px 20px 64px; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--font), system-ui, "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+main { max-width: 620px; margin: 0 auto; }
+h1 { font-size: 28px; line-height: 1.2; margin: 16px 0 8px; }
+h2 { font-size: 21px; margin: 40px 0 8px; padding-top: 20px; border-top: 1px solid var(--line); }
+p { margin: 8px 0; }
+ol, ul { margin: 8px 0; padding-left: 28px; }
+li { margin: 8px 0; }
+a { color: var(--accent); }
+.note { color: var(--muted); }
+.shot { margin: 16px 0; }
+.shot img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 14px; }
+.shot figcaption { margin-top: 6px; font-size: 15px; color: var(--muted); }
+@media print { body { font-size: 12pt; } h2 { break-after: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<p><a href="./">← Back to the planner</a></p>
+<h1>How to use the Classroom Layout Planner</h1>
+<p>Your work saves itself as you go. You can close the page and come back later.</p>
+<p class="note">Using a phone or tablet? <a href="#touch">See what works differently.</a></p>
+
+<h2>Add and move furniture</h2>
+<ol>
+  <li>In the <b>Add furniture</b> list, click the furniture you want. It appears in the free space nearest the middle of the room. Student tables and desks bring their chairs with them: along the long side of a desk, all the way around a round table, and along the curved side of a kidney table.</li>
+  <li>Drag it to where it belongs.</li>
+  <li>The number beside each piece is how many are in the room. Click <b>+</b> to add another or <b>−</b> to take one away.</li>
+  <li>To turn it, click it. Small buttons appear just above or below it. Click <b>Rotate</b>.</li>
+  <li>To change its size, click it, then click <b>Edit</b>. Type the width and depth. Leave <b>Resize every …</b> ticked to change all pieces of that kind, or untick it to change only the selected piece.</li>
+  <li>The same <b>Edit</b> box changes the name, color and shape, and how many chairs come with each new one. <b>Remove from the list</b> takes that kind of furniture away completely; click it twice.</li>
+  <li>To remove it, click it, then click <b>Delete</b>.</li>
+  <li>Made a mistake? Click <b>Undo</b>. It is under the lists on the left, or at the bottom of a narrow window.</li>
+</ol>
+
+<h2>Add a new kind of furniture</h2>
+<ol>
+  <li>At the bottom of the <b>Add furniture</b> list, click <b>+ New furniture</b>.</li>
+  <li>Type a name and choose a color, then click <b>Add</b>.</li>
+  <li>One appears in the room with its Edit box open. Type its size, then drag it into place.</li>
+</ol>
+
+<h2>Change the room</h2>
+<ol>
+  <li>To move a wall, drag it, or drag the number on it. A wall close to lining up with another snaps into line.</li>
+  <li>To set an exact wall length, click the wall and type the length in the box beside it.</li>
+  <li>To make room for a closet or a door in a corner, click one of the walls at that corner, then click <b>Cut in at the … end</b>. A 2′ square is cut out of the corner. Drag the two new walls into place, or click each one and type its length.</li>
+  <li>To add a whiteboard, window, door or other item, click it under <b>Add to the Wall</b>. Drag it along the walls to the right spot. Drag the square at either end to make it longer or shorter.</li>
+  <li>Click a board, door or window to see its box. There you can change its label and size, or click <b>Delete</b>.</li>
+  <li>Each door gets a red <b>Keep clear</b> area in front of it. To add one in front of a board or window, tick <b>Keep clear in front</b> in its box and type how far. The area moves with its door or board.</li>
+  <li>To start the outline again, click <b>Draw outline</b> at the top. Click each corner in order, then click the first corner again to finish.</li>
+  <li>To start from nothing, click <b>Clear</b> under Room tools. A box asks first. Click <b>Clear everything</b>, then click the corners of the new room and click <b>Finish</b>. All the walls, doors, windows, boards and furniture are removed; your furniture list stays. Click <b>Cancel</b> while drawing to keep everything, or <b>Undo</b> afterwards to bring it back.</li>
+  <li>Is your room a mirror image of the plan? Click <b>Flip</b> at the top, then <b>Flip left–right</b> or <b>Flip front–back</b>.</li>
+  <li>Click <b>Show</b> under Room tools to turn things on the plan on or off. For example, untick <b>Wall lengths</b> to hide the numbers on the walls. The planner remembers your choices.</li>
+</ol>
+
+<h2>Move several pieces at once</h2>
+<ol>
+  <li>Drag across an empty part of the floor to draw a box around the pieces.</li>
+  <li>Drag any one of them. The others move with it.</li>
+</ol>
+
+<h2 id="touch">On a phone or tablet</h2>
+<ul>
+  <li>On a phone, or a tablet held upright, the plan stays at the top and the lists are below it. Held sideways, the lists are on the left.</li>
+  <li><b>Undo</b> and <b>Redo</b> are at the bottom. On a phone they are arrows.</li>
+  <li>On a phone, tap <b>More</b> at the top to see the rest of the buttons, such as <b>Smart suggestions</b> and <b>Download</b>.</li>
+  <li>To move a piece, drag it with one finger. To scroll, swipe on the empty floor. To zoom, use two fingers.</li>
+  <li>To select several pieces, hold one finger still on the empty floor for half a second. Then drag across the pieces.</li>
+  <li>To move a wall, board, door or window, tap it first. Then drag it.</li>
+</ul>
+
+<h2>Read the plan</h2>
+<ol>
+  <li>Each square on the floor is 1 foot.</li>
+  <li>Click a piece to see how much open space is around it.</li>
+  <li>Look at the bottom of the page. It shows how many seats you have and whether anything needs checking. The teacher's chair isn't counted as a seat.</li>
+  <li>Click <b>things to check</b> to see the list. Red means two things overlap or something is in the way. Yellow means a walkway is narrower than 2 feet. A gap under 1 foot doesn't count as a walkway.</li>
+  <li>The number beside each piece in the furniture list is how many are in the room.</li>
+  <li>The gray <b>Holding area</b> under the room is a place to park furniture while you rearrange. Furniture there is not counted.</li>
+</ol>
+
+<h2>Layouts</h2>
+<p>Each layout is a whole plan: the room, its walls, boards and doors, and the furniture. Your work saves itself as you go.</p>
+<ol>
+  <li>To name the layout you are in, type in <b>Layout name</b>. If another layout already has that name, yours gets a number. Click <b>Save</b> any time to save straight away.</li>
+  <li>To switch layouts, choose one from the <b>Layout</b> menu at the top.</li>
+  <li>To try a new arrangement in the same room, choose <b>+ New layout…</b> from that menu. It starts with the same room and no furniture.</li>
+  <li>To try a change without losing what you have, choose <b>Duplicate this layout</b>, then change the copy.</li>
+  <li>To remove a layout, choose <b>Delete this layout…</b>.</li>
+</ol>
+<p class="note">Layouts stay on this computer, in this browser. To keep a copy somewhere else, use Download.</p>
+
+<h2>Get layout ideas (Smart suggestions)</h2>
+<ol>
+  <li>First draw your walls and add your door. Add the whiteboard too, so the planner knows where the front is.</li>
+  <li>Click <b>Smart suggestions</b>, next to Save.</li>
+  <li>Type how many of each piece of furniture the room has. Chairs are added for you: one for each seat at the tables and desks.</li>
+  <li>Check <b>Front of the room</b>. It is the wall your students face.</li>
+  <li>Click <b>Make 3 layouts</b>. Up to three new layouts appear in the <b>Layout</b> menu: for example Rows, Groups and U-shape. The layout you were in doesn't change.</li>
+</ol>
+<figure class="shot">
+  <img src="help-smart-suggestions.png" width="482" height="657" alt="The Smart suggestions box. It lists each kind of furniture with a number beside it: 12 CTE desks, 0 single desks, 1 teacher desk, 1 COW cart, 2 storage units, 1 bookshelf, 0 podiums and 0 filing cabinets. Below that it says 25 chairs will be added, the front of the room is set to Top of the plan, and the door was found. At the bottom are Cancel and Make 3 layouts.">
+  <figcaption>The Smart suggestions box, filled in for a room with 12 CTE desks.</figcaption>
+</figure>
+<p class="note">Every suggestion uses all the furniture you typed. Nothing blocks a door, and every walkway is at least 2 feet wide. Each chair gets 2 feet behind it if the room has space, and never less than 1½ feet. Those 1½-foot gaps show as yellow "Tight walkway" warnings. If a style can't fit everything, it is left out. If none can, the box says so: try fewer pieces.</p>
+
+<h2>Download a backup</h2>
+<ol>
+  <li>Click <b>Download</b> at the top.</li>
+  <li>A picture of your layout is saved to your computer.</li>
+  <li>Keep that file. It is your backup.</li>
+</ol>
+<p class="note">You can email the file as an attachment. Do not take a screenshot of it or paste it into a document. The copy would lose your layout.</p>
+
+<h2>Upload a backup</h2>
+<ol>
+  <li>Click <b>Upload</b> at the top.</li>
+  <li>Choose a picture that was made with Download.</li>
+  <li>It opens as a new layout, and appears in the Layout menu.</li>
+</ol>
+
+<h2>Print</h2>
+<ol>
+  <li>Click <b>Print</b> at the top.</li>
+</ol>
+
+<h2>Set up a different room</h2>
+<ol>
+  <li>Choose <b>+ New layout…</b> from the <b>Layout</b> menu, and give it a name.</li>
+  <li>Drag the walls into place, or click a wall and type its length. Or click <b>Draw outline</b> and click each corner of the room.</li>
+  <li>Move, add or delete boards, doors and windows to match the new room.</li>
+</ol>
+</main>
+</body>
+</html>
